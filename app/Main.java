@@ -39,6 +39,45 @@ public class Main extends Activity implements DisplayManager.DisplayListener {
  boolean busy,probe;
  Launcher launcher;
  Bitmap[] art=new Bitmap[3];
+ // Load only optional UI layers from the installed pack. Never modify the gameplay files.
+ class PackArt {
+  final Bitmap planet,logo,power,varia,glow,letters,panel;
+  final Bitmap[] badges=new Bitmap[10];
+  Bitmap layer(String name,int x,int y,int w,int h){
+   File f=new File(home,"HdPacks/Game/"+name+".png");
+   if(!f.isFile()||f.length()>4194304)return null;
+   try{
+    BitmapFactory.Options o=new BitmapFactory.Options();o.inJustDecodeBounds=true;
+    BitmapFactory.decodeFile(f.getPath(),o);
+    if(w==112){
+     if(o.outWidth!=112||o.outHeight!=16)return null;
+    }else{
+    boolean font=name.equals("Letters");
+    if(o.outWidth!=(font?256:512)||o.outHeight!=(font?256:480))return null;
+    }
+    o.inJustDecodeBounds=false;
+    Bitmap b=BitmapFactory.decodeFile(f.getPath(),o);
+    return b==null?null:Bitmap.createBitmap(b,x,y,w,h);
+   }catch(RuntimeException ignored){return null;}
+  }
+  PackArt(){
+   planet=layer("mmtitle",0,147,512,288);
+   logo=layer("mmtitletext5",80,124,372,98);
+   power=layer("PauseScreenPower",374,95,114,192);
+   varia=layer("PauseScreenVaria",374,95,114,192);
+   glow=layer("PauseScreenSamusGlow5",374,95,114,192);
+   panel=layer("PauseScreenMenu",370,85,122,206);
+   String[] names={"Bombs","HighJump","LongBeam","ScrewAttack","MorphBall","VariaSuit","WaveBeam","IceBeam","Missiles","EnergyTanks"};
+   for(int i=0;i<names.length;i++)badges[i]=layer("PauseScreen"+names[i],0,0,112,6);
+   letters=layer("Letters",0,0,256,48);
+  }
+ }
+ PackArt graphics;
+ Bitmap picture(int i){
+  if(art[i]!=null)return art[i];
+  return i==0?graphics.planet:i==1?graphics.power:graphics.varia;
+ }
+
  boolean introduced;
  File imageFile(int i){return new File(home,"display"+i+".img");}
  Bitmap readImage(File file,int i){
@@ -52,7 +91,7 @@ public class Main extends Activity implements DisplayManager.DisplayListener {
  }
  void clearImages(){
   for(int i=0;i<3;i++)if(!imageFile(i).exists()||imageFile(i).delete())art[i]=null;
-  menu("Default artwork restored.");
+  menu("Using pack artwork where available.");
  }
 
  final Bindings bindings=new Bindings();
@@ -78,6 +117,7 @@ public class Main extends Activity implements DisplayManager.DisplayListener {
   for(int i=0;i<bindings.keys.length;i++)bindings.bind(i,prefs.getInt("k"+i,Bindings.defaults[i]));
   autoFollow=prefs.getBoolean("follow",true);
   for(int i=0;i<3;i++)if(imageFile(i).isFile())art[i]=readImage(imageFile(i),i);
+  graphics=new PackArt();
   dm.registerDisplayListener(this,null);menu(lastRun());
  }
  // Store a few checkpoints only, never a frame-by-frame log.
@@ -192,8 +232,13 @@ public class Main extends Activity implements DisplayManager.DisplayListener {
       runOnUiThread(()->{art[i]=bitmap;if(i==0)introduced=false;menu("Artwork saved on this device.");});
      }finally{f.delete();}
      return;
-    }else unpack(src);
-    runOnUiThread(()->menu(type==1?"ROM imported.":"HD files copied. Select Start HD to verify graphics."));
+    }else{
+     unpack(src);
+     PackArt updated=new PackArt();
+     runOnUiThread(()->{graphics=updated;introduced=updated.planet==null;menu("HD pack installed. Press Start to continue.");});
+     return;
+    }
+    runOnUiThread(()->menu("ROM imported."));
    }catch(Exception e){runOnUiThread(()->menu("Import failed • "+e.getMessage()));}
   }).start();
  }
@@ -411,9 +456,28 @@ public class Main extends Activity implements DisplayManager.DisplayListener {
   void tag(Canvas c,String s,float x,float y,float size,int col){
    p.setTextAlign(Paint.Align.LEFT);p.setColor(col);p.setTextSize(size);c.drawText(s,x,y,p);
   }
+  final Rect source=new Rect();
+  final RectF target=new RectF();
+  // The pack atlas starts with 0-9 and A-Z in 16-pixel cells.
+  boolean lettering(Canvas c,String value,float cx,float cy,float size,float width){
+   if(graphics.letters==null||value.isEmpty())return false;
+   String alphabet="0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+   String upper=value.toUpperCase(Locale.ROOT);
+   for(int i=0;i<upper.length();i++)if(upper.charAt(i)!=' '&&alphabet.indexOf(upper.charAt(i))<0)return false;
+   float step=Math.min(size,width/upper.length()),x=cx-step*upper.length()/2f;
+   p.setColor(WHITE);p.setFilterBitmap(false);
+   for(int i=0;i<upper.length();i++,x+=step){
+    int k=alphabet.indexOf(upper.charAt(i));if(k<0)continue;
+    int u=k%16*16,v=k/16*16;source.set(u,v,u+16,v+16);
+    target.set(x,cy-step/2,x+step,cy+step/2);
+    c.drawBitmap(graphics.letters,source,target,p);
+   }
+   p.setFilterBitmap(true);return true;
+  }
   void key(Canvas c,String title,int x,int y,int w,int h,boolean on){
    box(c,x,y,w,h,on?0xff0956a4:deep);edge(c,x,y,w,h,on?ice:line);
    box(c,x,y,14,2,on?WHITE:TEAL);box(c,x+w-14,y+h-2,14,2,on?WHITE:TEAL);
+   if(y==541&&lettering(c,title,x+w/2f,y+h/2f,20,w-25))return;
    text(c,title,x+w/2f,y+h*.5f+7,h>47?21:18,on?WHITE:ice);
   }
   void header(Canvas c,int s){
@@ -540,7 +604,7 @@ public class Main extends Activity implements DisplayManager.DisplayListener {
    else{
     String status=probe?"DIAGNOSTIC":!hasPack?"STANDARD NES":data[134]!=0?"HD GRAPHICS ACTIVE":"HD LOADED • WAITING FOR ART";
     text(c,status+"     /     "+data[7]+" × "+data[8],400,98,21,ice);
-    text(c,hasPack?hdSummary:"Metroid HDS 0.6",400,130,17,WHITE);
+    text(c,hasPack?hdSummary:"Metroid HDS 0.7",400,130,17,WHITE);
     key(c,paused?"Resume":"Pause",24,153,752,56,false);
     key(c,"Quick save",24,235,370,56,false);key(c,"Quick load",406,235,370,56,false);
     key(c,"Controls",24,318,370,56,true);key(c,"Return to title",406,318,370,56,false);
@@ -588,7 +652,7 @@ public class Main extends Activity implements DisplayManager.DisplayListener {
     if(i!=7){box(c,674,y+6,90,34,ink);text(c,capture==i?"…":bindings.label(i),719,y+29,18,hit?GOLD:ice);}
    }
   }
-  // A segmented diagnostic mannequin drawn from original geometry.
+  // Angular selection indicator.
   void plate(Canvas c,int col,float... pts){
    Path path=new Path();path.moveTo(pts[0],pts[1]);
    for(int i=2;i<pts.length;i+=2)path.lineTo(pts[i],pts[i+1]);
@@ -601,31 +665,20 @@ public class Main extends Activity implements DisplayManager.DisplayListener {
    p.setColor(WHITE);p.setFilterBitmap(k<1);c.drawBitmap(bitmap,null,new RectF(x-dx,y-dy,x+dx,y+dy),p);p.setFilterBitmap(true);
   }
   void suit(Canvas c,int s){
-   int armour=(s&0x2000)!=0?0xff986224:0xff15599a;
-   for(int i=0;i<3;i++){p.setStyle(Paint.Style.STROKE);dot(c,400,294,86+19*i,line);p.setStyle(Paint.Style.FILL);}
-   for(int y=125;y<=472;y+=11)box(c,395,y,10,1,line);
-   Bitmap portrait=(s&0x2000)!=0&&art[2]!=null?art[2]:art[1];
-   if(portrait!=null)image(c,portrait,400,293,266,342);
+   if(graphics.panel!=null)image(c,graphics.panel,400,272,240,404);
+   else text(c,"S A M U S",400,103,19,ice);
+   boolean upgraded=(s&0x2000)!=0;
+   Bitmap portrait=upgraded&&picture(2)!=null?picture(2):picture(1);
+   if(portrait!=null){
+    boolean fromPack=portrait==graphics.power||portrait==graphics.varia;
+    if(fromPack&&graphics.glow!=null)image(c,graphics.glow,400,283,222,365);
+    image(c,portrait,400,283,222,fromPack?365:342);
+   }
    else{
-   for(int side:new int[]{-1,1}){
-    c.save();c.translate(400,0);c.scale(side,1);
-    plate(c,armour,6,302,37,295,47,350,22,375,11,359);
-    plate(c,deep,22,378,45,363,56,431,71,449,27,449);
-    plate(c,armour,27,386,47,373,53,421,35,428);
-    plate(c,armour,39,204,66,199,80,219,67,250,48,232);
-    plate(c,deep,56,245,72,253,89,306,71,328,59,310);
-    stroke(c,71,261,80,299,4,TEAL);
-    plate(c,armour,3,193,37,198,51,222,24,269,3,251);
-    c.restore();
+    text(c,"Portrait unavailable",400,264,19,WHITE);
+    text(c,"Import HD ZIP",400,298,18,TEAL);
    }
-   plate(c,deep,372,264,400,255,428,264,436,296,400,320,364,296);
-   plate(c,armour,376,148,389,133,411,133,424,148,420,181,400,197,380,181);
-   plate(c,ink,378,151,422,151,414,171,386,171);
-   box(c,386,157,27,5,0xff78ffed);
-   dot(c,400,228,15,ink);dot(c,400,228,9,TEAL);dot(c,400,228,5,WHITE);
-   }
-   text(c,"S A M U S",400,103,19,ice);
-   text(c,px<0?"STANDBY":"ONLINE",400,487,16,px<0?MUTED:TEAL);
+   text(c,px<0?"STANDBY":upgraded?"VARIA SUIT":"POWER SUIT",400,495,17,px<0?MUTED:upgraded?GOLD:TEAL);
    group(c,"WEAPONS",20,107,s,new int[]{2,6,7,0});
    group(c,"SUIT",548,107,s,new int[]{5});
    group(c,"MOVEMENT",548,260,s,new int[]{4,1,3});
@@ -634,11 +687,19 @@ public class Main extends Activity implements DisplayManager.DisplayListener {
    if(s==0)text(c,px<0?"Waiting for gameplay":"No upgrades collected",400,523,18,MUTED);
   }
   void chip(Canvas c,int x,int y,String name,int count){
-   box(c,x,y,232,43,deep);edge(c,x,y,232,43,line);box(c,x,y,4,43,TEAL);
-   tag(c,name,x+15,y+28,20,WHITE);text(c,count>0?""+count:"✓",x+203,y+28,19,ice);
+   int id=name.equals("Missiles")?8:name.equals("Energy tanks")?9:Arrays.asList(gears).indexOf(name);
+   Bitmap badge=id>=0?graphics.badges[id]:null;
+   box(c,x,y,232,43,0xff0c2038);edge(c,x,y,232,43,line);box(c,x,y,3,43,GOLD);
+   if(badge!=null){
+    int span=id==8?101:id==9?78:80;
+    float scale=id==8?1.73f:id==9?2.12f:2.5f;
+    source.set(0,0,span,6);target.set(x+9,y+22-3*scale,x+9+span*scale,y+22+3*scale);
+    p.setFilterBitmap(true);p.setColor(WHITE);c.drawBitmap(badge,source,target,p);
+   }else tag(c,name,x+15,y+28,20,WHITE);
+   if(count>0)text(c,""+count,x+207,y+28,18,GOLD);
   }
   void group(Canvas c,String title,int x,int y,int s,int[] items){
-   tag(c,title,x,y,19,ice);box(c,x,y+10,232,1,line);box(c,x,y+9,32,3,blue);
+   if(!lettering(c,title,x+title.length()*8,y-6,16,225))tag(c,title,x,y,19,ice);box(c,x,y+10,232,1,line);box(c,x,y+9,32,3,GOLD);
    for(int id:items)if((s&(256<<id))!=0){chip(c,x,y+21,gears[id],0);y+=51;}
   }
   void pickPin(float x,float y){
@@ -684,7 +745,7 @@ public class Main extends Activity implements DisplayManager.DisplayListener {
   final String[] options={rom?(pack?"Start HD":"Start NES"):"Select cartridge","Import NES","Import HD ZIP","System",pack&&rom?"Play without HD":"Setup guide","Title screen"};
   final String[] system={"Controls","Artwork","Test displays","Back"};
   final String[] images={"Title background","Standard portrait","Varia portrait","Restore defaults","Back"};
-  final String[] hints={"Choose a title image. A landscape crop works best.","Use one standing pose with a transparent background.","Shown when the Varia suit is active.","Remove the three custom pictures from this app.","Return to System"};
+  final String[] hints={"Choose a title image. A landscape crop works best.","Use one standing pose with a transparent background.","Shown when the Varia suit is active.","Remove custom pictures and use available HD pack artwork.","Return to System"};
   Launcher(){super(Main.this);setFocusable(true);setFocusableInTouchMode(true);}
   String[] list(){return page==1?options:page==2?system:images;}
   void change(int next){
@@ -766,7 +827,7 @@ public class Main extends Activity implements DisplayManager.DisplayListener {
   }
   void sky(Canvas c){
    box(c,0,0,1280,720,0xff02030d);
-   if(art[0]!=null){image(c,art[0],640,360,1280,720);return;}
+   if(picture(0)!=null){image(c,picture(0),640,360,1280,720);return;}
    Random r=new Random(107);
    for(int i=0;i<590;i++){
     int x=r.nextInt(1280),y=r.nextInt(710);
@@ -786,24 +847,31 @@ public class Main extends Activity implements DisplayManager.DisplayListener {
    scale=Math.min(getWidth()/1280f,getHeight()/720f);left=(getWidth()-1280*scale)/2;top=(getHeight()-720*scale)/2;
    c.translate(left,top);c.scale(scale,scale);sky(c);
    if(page==0){
-    if(art[0]==null){
+    boolean hd=art[0]==null&&graphics.planet!=null&&graphics.logo!=null;
+    if(hd){
+     image(c,graphics.logo,640,180,934,245);
+     logo(c,suffix,536,313,.64f,false);
+    }else if(art[0]==null){
      logo(c,title,127,122,1.5f,true);logo(c,suffix,513,311,.78f,false);
      for(int i=0;i<3;i++){box(c,281+i*35,337+i*9,201-i*35,3,TEAL);box(c,799,337+i*9,201-i*35,3,TEAL);}
     }
-    box(c,400,549,480,68,0xeb04091c);edge(c,400,549,480,68,ice);
-    text(c,"P R E S S    S T A R T",640,594,30,WHITE);
-    box(c,0,660,1280,60,0xe5020310);
-    text(c,note.isEmpty()?"M E T R O I D   H D S       /       0.6       •       A Y N   T H O R":note,640,698,18,ice);
+    int py=hd?446:583;
+    box(c,426,py-31,428,62,0xd204091c);edge(c,426,py-31,428,62,ice);
+    if(!lettering(c,"PRESS START",640,py,26,380))text(c,"P R E S S    S T A R T",640,py+11,30,WHITE);
+    box(c,0,660,1280,60,hd?0x65020310:0xe5020310);
+    text(c,note.isEmpty()?"M E T R O I D   H D S       /       0.7       •       A Y N   T H O R":note,640,698,18,ice);
     return;
    }
    box(c,0,0,1280,720,0xc1030314);
    if(page==4){
     c.translate(160,0);c.scale(1.2f,1.2f);controls(c,row);key(c,"‹   BACK TO SYSTEM",26,532,750,52,false);return;
    }
-   logo(c,title,61,100,.78f,true);logo(c,suffix,211,205,.61f,false);
-   text(c,page==1?"M I S S I O N   S E L E C T":page==2?"S Y S T E M":"A R T W O R K",330,341,27,WHITE);
+   if(graphics.logo!=null)image(c,graphics.logo,330,140,536,142);
+   else logo(c,title,61,100,.78f,true);
+   logo(c,suffix,231,215,.61f,false);
+   if(!lettering(c,page==1?"MISSION SELECT":page==2?"SYSTEM":"ARTWORK",330,333,23,480))text(c,page==1?"M I S S I O N   S E L E C T":page==2?"S Y S T E M":"A R T W O R K",330,341,27,WHITE);
    box(c,113,371,434,2,line);
-   if(page==3&&index<3&&art[index]!=null)image(c,art[index],330,487,414,186);
+   if(page==3&&index<3&&picture(index)!=null)image(c,picture(index),330,487,414,186);
    else{
     text(c,rom?"CARTRIDGE   /   READY":"CARTRIDGE   /   EMPTY",330,431,21,rom?ice:MUTED);
     text(c,pack?"HD PACK   /   INSTALLED":"HD PACK   /   EMPTY",330,479,21,pack?ice:MUTED);
@@ -814,8 +882,9 @@ public class Main extends Activity implements DisplayManager.DisplayListener {
     box(c,662,y,540,70,hit?0xf3113974:0xea060f28);edge(c,662,y,540,70,hit?ice:line);
     box(c,662,y,6,70,hit?GOLD:line);box(c,1170,y+67,32,3,hit?WHITE:blue);
     if(hit)plate(c,GOLD,688,y+24,705,y+35,688,y+46);
-    tag(c,items[i],730,y+46,29,hit?WHITE:MUTED);
-    if(page==3&&i<3&&art[i]!=null)tag(c,"SET",1124,y+42,17,ice);
+    float size=Math.min(22,375f/items[i].length());
+    if(!lettering(c,items[i],730+size*items[i].length()/2,y+35,size,375))tag(c,items[i],730,y+46,29,hit?WHITE:MUTED);
+    if(page==3&&i<3&&picture(i)!=null)tag(c,art[i]!=null?"SET":"HD",1124,y+42,17,ice);
    }
    box(c,48,610,1184,1,line);
    String msg=note.isEmpty()?page==3?hints[index]:"D-pad   Navigate           A   Select           B   Back":note;

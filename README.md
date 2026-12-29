@@ -2,6 +2,18 @@
 
 Dual-screen Android NES frontend for AYN Thor. Previously named Atlas Dual.
 
+## 0.7 • HD pack artwork
+
+[Install Metroid HDS 0.7](releases/Metroid-HDS-0.7.apk?raw=true) as an update. Retain the existing app data. The signing certificate matches 0.6.
+
+With the standard V2.0 pack already imported, the launcher reads the title background, wordmark and font from your device. The Samus tab uses the pause menu panel, glow, Power Suit and Varia Suit portraits, and item labels. Equipment changes follow the live game flags. No external graphics or music are included in this APK.
+
+* If you see the fallback title, check System → Artwork. HD indicates pack artwork. SET indicates an image you selected yourself. Restore defaults removes your custom picture copies and returns to the pack.
+* If the pack is missing, select Import HD ZIP from the mission menu. The outer archive and the inner pack are both supported.
+* Desktop preview checks used V2.0 graphics and simulated inventory data. Controller, navigation and ZIP tests passed. Check on-device display and real upgrade transitions on a Thor.
+
+APK SHA-256 `76f93c0b503c85eb47df21a85a91feb7e058bdc7f8ebc5e3ad54590330557d1a`
+
 ## 0.6 • Thor test build
 
 [Download Metroid HDS 0.6](releases/Metroid-HDS-0.6.apk?raw=true) · [Screen preview](releases/Preview-0.6.jpg)
