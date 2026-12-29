@@ -2,6 +2,18 @@
 
 Dual-screen Android NES frontend for AYN Thor. Previously named Atlas Dual.
 
+## 0.8 • Exploration HUD
+
+[Install Metroid HDS 0.8](releases/Metroid-HDS-0.8.apk?raw=true) as an update. The signing certificate matches 0.7.
+
+Map and World Map reveal visited cells only. The HUD hides future areas, unearned equipment, blank groups and undefeated bosses. Collected pins can be toggled. The new item meter counts 37 distinct upgrades and expansion pickups. Duplicate sources of one ability count once. Boss bonuses and doors are excluded.
+
+Use System → Quick save before leaving and Quick load to restore exploration. A fresh launch starts with a blank map. Pre-0.8 saves lack a matching exploration snapshot, so mapping resumes from the loaded position. Older saves may omit previously swapped beams until observed again.
+
+Desktop tests covered reveal rules, marker visibility, progression, menu navigation, inventory extremes, ZIP handling and signatures. Real game telemetry, quick loads and display routing still need a Thor playtest.
+
+APK SHA-256 `9d9dc6403ed82181bcd915769a78be03f1bb1961051aa104dcfe1533755626c2`
+
 ## 0.7 • HD pack artwork
 
 [Install Metroid HDS 0.7](releases/Metroid-HDS-0.7.apk?raw=true) as an update. Retain the existing app data. The signing certificate matches 0.6.
@@ -74,11 +86,9 @@ The 0.2 loader could save unmodified NES state under a pack profile when HD load
 
 ## Lower display
 
-The top strip shows the sector, map coordinates, energy and missiles. The player flashes white and blue. Map geometry comes from your imported US game. Bright cells are visited. The five sector boundaries and corridor joins are approximations, not a collision or door map. The interface uses original blue instrument graphics. The route labels follow the supplied numbered NES map based on Rick N. Bruns' map. No reference bitmap is included.
+The top strip shows energy and the current region. Room count gives way to ammo when unlocked. The blue grid shows only explored cells. Area boundaries and corridor joins are approximate. Drag to pan, use Follow Me to centre and tap a confirmed pin for details. R1 cycles Map, Samus and System. The inventory lists acquired abilities, including observed beam swaps.
 
-Tap PINS to cycle through Route 1–47, Collected and Pins. Gold indicates pickup locations, ticks mark recorded pickups or boss defeats, red marks bosses. Route numbers include lifts and other waypoints. Tap a marker for its name and status. Zoom in for crowded rooms, especially 34 and 35. Drag to pan and tap Follow Me to resume following. R1 cycles Map, Samus and System in 0.6.
-
-The history reader used in US gameplay decodes two-byte records, skipping doors. Kraid and Ridley use statue flags. Mother Brain uses the live Tourian hit count or escape countdown, not a persistent completion flag. The two Ice Beam locations may have no permanent history. Only an observed pickup or matching log entry identifies the location. Switching beams or restoring saves can change those markers. Hacked game layouts can cause incorrect markers. The map retains visited cells across a quick load, but item and boss flags are read again from current game memory. The test program uses artificial telemetry.
+The US history reader skips doors. Boss detection uses statue flags and the final escape timer. The meter uses game memory and observed upgrades rather than a built-in game percentage. Patched layouts and incomplete pickup histories can affect accuracy.
 
 ## First run
 
@@ -91,7 +101,7 @@ The history reader used in US gameplay decodes two-byte records, skipping doors.
 
 ## Limitations
 
-No physical Thor or retail ROM/HD pack was available for verification. The desktop smoke test exercises the shared frontend and modified core. It cannot validate Android display routing, touch, timing, graphics substitutions in a specific pack or audio playback on the device. The game HUD stays visible. Map coordinates are screen cells, not exact player pixels. The original US map table may differ from a patched world. The map colours show unused space, dim rooms, visited rooms and the current cell. Visited history persists on normal exit, including cells visited after a quick save. Stock US RAM assumptions may need adjustment for hacks. Equipment flags and health are read-only estimates. Marker assumptions are listed above. Save states are experimental and specific to the ROM and hires.txt contents. Back up important game data separately. This build is locally test-signed.
+No physical Thor or retail ROM was available for verification. The desktop smoke test exercises the shared frontend and modified core. It cannot validate Android display routing, touch, timing, graphics substitutions in a specific pack or audio playback on the device. The game HUD stays visible. Map coordinates are screen cells, not exact player pixels. The map colours identify visited sectors. Stock US RAM assumptions may need adjustment for hacks. Equipment flags and health are read-only estimates. Marker assumptions are listed above. Save states are experimental and specific to the ROM and hires.txt contents. Back up important game data separately. This build is locally test-signed.
 
 ## Building
 

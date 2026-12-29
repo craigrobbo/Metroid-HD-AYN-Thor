@@ -106,7 +106,7 @@ public class Main extends Activity implements DisplayManager.DisplayListener {
  String message="";
  long until;
  int[] data=new int[135];
- BitSet seen=new BitSet(1024),rooms=new BitSet(1024);
+ BitSet seen=new BitSet(1024);
  int px=-1,py=-1;
  int dp(int x){return (int)(getResources().getDisplayMetrics().density*x);}
  void hide(Window w){w.getDecorView().setSystemUiVisibility(5894);}
@@ -256,15 +256,6 @@ public class Main extends Activity implements DisplayManager.DisplayListener {
   }catch(Exception e){menu(e.toString());return;}
   if(test)plain=false;
   if(plain)try(InputStream i=new FileInputStream(new File(home,"Game.nes"))){run=new File(home,"plain");copy(i,new File(run,"Game.nes"),8388608);}catch(Exception ex){menu(ex.toString());return;}
-  rooms.clear();
-  if(!test)try(RandomAccessFile f=new RandomAccessFile(new File(run,"Game.nes"),"r")){
-   f.seek(6);int flags=f.readUnsignedByte(),extra=f.readUnsignedByte();
-   if(((flags>>4)|(extra&240))==1){
-    f.seek(0x254e+((flags&4)!=0?512:0));
-    for(int i=0;i<1024;i++)if(f.readUnsignedByte()!=255)rooms.set(i);
-    if(rooms.cardinality()<100||rooms.cardinality()>900)rooms.clear();
-   }
-  }catch(IOException ignored){rooms.clear();}
   hdSummary="";hasPack=false;starting=true;nav.clear();quit=paused=false;pad=stick=command=0;px=py=-1;seen.clear();data=new int[135];message="";until=0;
   stage=new FrameLayout(this);stage.setBackgroundColor(Color.BLACK);setContentView(stage);
   SurfaceView v=new SurfaceView(this);v.getHolder().addCallback(new SurfaceHolder.Callback(){
@@ -296,9 +287,25 @@ public class Main extends Activity implements DisplayManager.DisplayListener {
  void update(int[] v){
   if(stage==null)return;
   if(data[7]==0&&v[7]>0&&v[7]<=256&&new File(run,"HdPacks/Game/hires.txt").exists())flash("Standard resolution • check pack");
-  data=v;
-  if(v[0]==0&&(v[1]==3||v[1]==5)&&v[2]<32&&v[3]<32){px=v[2];py=v[3];seen.set(py*32+px);nav.read(v);}
+  if(v[0]==0&&(v[1]==3||v[1]==5)&&v[2]<32&&v[3]<32&&v[9]!=255&&v[10]!=255){
+   data=v;px=v[2];py=v[3];seen.set(py*32+px);nav.read(v);
+  }else{data[7]=v[7];data[8]=v[8];data[134]=v[134];}
   if(board!=null)board.invalidate();
+ }
+ // Keep discovery data with the manual state, never with a different run of the same ROM.
+ void discoverySlot(boolean load){
+  SharedPreferences prefs=getSharedPreferences("discovery8",0);
+  if(!load){
+   prefs.edit().putString(profile,android.util.Base64.encodeToString(seen.toByteArray(),2))
+    .putInt(profile+".beams",nav.abilities&192)
+    .putString(profile+".locations",android.util.Base64.encodeToString(nav.acquired.toByteArray(),2)).apply();
+   return;
+  }
+  nav.clear();seen.clear();px=py=-1;data=new int[135];
+  if(board!=null)board.select=0;
+  seen.or(BitSet.valueOf(android.util.Base64.decode(prefs.getString(profile,""),2)));
+  nav.abilities=prefs.getInt(profile+".beams",0);
+  nav.acquired.or(BitSet.valueOf(android.util.Base64.decode(prefs.getString(profile+".locations",""),2)));
  }
  void play(){
   AudioTrack audio=null;boolean loaded=false;String outcome="";
@@ -319,8 +326,6 @@ public class Main extends Activity implements DisplayManager.DisplayListener {
     needsPatch=has;
     if(has&&!match)throw new IOException("The HD patch expects a different ROM. Check the original US dump.");
    }
-   String oldMap=getSharedPreferences("maps",0).getString(profile,"");
-   if(!oldMap.isEmpty())runOnUiThread(()->seen.or(BitSet.valueOf(android.util.Base64.decode(oldMap,0))));
    checkpoint(hasPack?"HD pack loading":"NES loading");
    int rate=openCore(run.getAbsolutePath(),profile);if(rate<=0)throw new IOException("Could not load NES file or pack");loaded=true;
    if(hasPack){
@@ -348,7 +353,7 @@ public class Main extends Activity implements DisplayManager.DisplayListener {
     if(command!=0){
      boolean load=command==2;command=0;if(load){audio.pause();audio.flush();playing=false;queued=0;}
      boolean ok=slot(load);
-     runOnUiThread(()->{if(ok&&load){nav.clear();px=py=-1;}flash(ok?(load?"State restored":"State saved"):"State unavailable");});
+     runOnUiThread(()->{if(ok)discoverySlot(load);flash(ok?(load?"State restored":"State saved"):"State unavailable");});
     }
     if(old!=generation){old=generation;surface(output);}
     if(paused||!active||output==null){if(playing||queued>=0){audio.pause();audio.flush();playing=false;queued=-1;}
@@ -380,7 +385,7 @@ public class Main extends Activity implements DisplayManager.DisplayListener {
    }
   }catch(Exception e){outcome=e.toString();}
   finally{if(audio!=null)audio.release();surface(null);if(loaded)closeCore();checkpoint("");}
-  String note=outcome;runOnUiThread(()->{if(profile!=null&&!seen.isEmpty())getSharedPreferences("maps",0).edit().putString(profile,android.util.Base64.encodeToString(seen.toByteArray(),2)).apply();
+  String note=outcome;runOnUiThread(()->{
   if(!isDestroyed())menu(note);});
  }
  public void onBackPressed(){
@@ -474,24 +479,55 @@ public class Main extends Activity implements DisplayManager.DisplayListener {
    }
    p.setFilterBitmap(true);return true;
   }
+  final int violet=0xff8742d8,magenta=0xffff66c4,navy=0xff101439;
+  void facet(Canvas c,int x,int y,int w,int h,int d,int col,int rim){
+   Path q=new Path();q.moveTo(x+d,y);q.lineTo(x+w-d,y);q.lineTo(x+w,y+d);q.lineTo(x+w,y+h-d);
+   q.lineTo(x+w-d,y+h);q.lineTo(x+d,y+h);q.lineTo(x,y+h-d);q.lineTo(x,y+d);q.close();
+   p.setColor(col);c.drawPath(q,p);p.setColor(rim);p.setStrokeWidth(2);p.setStyle(Paint.Style.STROKE);
+   c.drawPath(q,p);p.setStyle(Paint.Style.FILL);p.setStrokeWidth(1);
+  }
+  void caption(Canvas c,String name,float x,float y,int size,int width){
+   if(!lettering(c,name,x,y,size,width))text(c,name,x,y+size*.34f,size+2,WHITE);
+  }
   void key(Canvas c,String title,int x,int y,int w,int h,boolean on){
-   box(c,x,y,w,h,on?0xff0956a4:deep);edge(c,x,y,w,h,on?ice:line);
-   box(c,x,y,14,2,on?WHITE:TEAL);box(c,x+w-14,y+h-2,14,2,on?WHITE:TEAL);
-   if(y==541&&lettering(c,title,x+w/2f,y+h/2f,20,w-25))return;
-   text(c,title,x+w/2f,y+h*.5f+7,h>47?21:18,on?WHITE:ice);
+   facet(c,x,y,w,h,9,on?0xff532281:navy,on?magenta:line);
+   box(c,x+10,y+2,w-20,3,on?GOLD:0xff29649a);
+   box(c,x+14,y+h-4,w-28,2,on?magenta:line);
+   if(on)for(int j=0;j<3;j++)stroke(c,x+7+j*5,y+h-12,x+12+j*5,y+h-5,2,GOLD);
+   if(y==541||w==192)caption(c,title,x+w/2f,y+h/2f+1,y==541?20:15,w-35);
+   else text(c,title,x+w/2f,y+h*.5f+7,h>47?21:18,on?WHITE:ice);
   }
   void header(Canvas c,int s){
    int en=(data[5]>>4)*100+(data[5]&15)*10+(data[4]>>4);
    int region=px<0?0:Nav.area(px,py);
-   box(c,0,0,800,62,0xff0a2040);box(c,0,60,800,2,blue);box(c,13,11,5,38,Nav.colors[region]);
-   tag(c,probe?"DIAGNOSTIC":px<0?"ZEBES":Nav.names[region],28,39,27,WHITE);
-   tag(c,paused?"PAUSED":px<0?"STANDBY":String.format(Locale.ROOT,"%02d  /  %02d",px,py),213,37,18,paused?GOLD:ice);
-   for(int i=0;i<4;i++)stroke(c,316+8*i,46,327+8*i,15,3,line);
-   tag(c,"ENERGY",374,24,15,ice);
-   for(int i=0;i<6;i++){box(c,374+17*i,33,13,12,i<(s&255)?(i<en/100?ice:blue):0xff132f59);edge(c,374+17*i,33,13,12,line);}
-   text(c,px<0?"—":String.valueOf(en),516,43,34,WHITE);
-   box(c,568,11,1,38,line);tag(c,"MISSILES",585,37,16,ice);
-   text(c,px<0?"—":((s>>>16)&255)+" / "+(s>>>24),722,41,27,WHITE);
+   box(c,0,0,800,62,0xff080f28);
+   for(int i=0;i<800;i+=14)stroke(c,i,0,i-22,58,2,0xff142648);
+   facet(c,244,3,312,51,15,0xff431c6a,magenta);
+   box(c,267,5,266,3,GOLD);box(c,267,50,266,2,violet);
+   caption(c,paused?"PAUSED":probe?"DIAGNOSTIC":px<0?"STANDBY":nav.region(region),400,30,21,260);
+   facet(c,6,6,233,48,9,navy,line);
+   caption(c,"ENERGY",69,20,13,95);
+   if(px>=0)for(int i=0;i<Math.min(s&255,6);i++){
+    box(c,22+17*i,32,13,12,i<en/100?magenta:0xff302250);edge(c,22+17*i,32,13,12,ice);
+   }
+   text(c,px<0?"—":String.valueOf(en),180,43,34,WHITE);
+   if(px>=0&&(s>>>24)>0){
+    facet(c,561,6,233,48,9,navy,line);caption(c,"MISSILES",631,30,13,113);
+    text(c,((s>>>16)&255)+"/"+(s>>>24),737,39,22,GOLD);
+   }else if(px>=0)caption(c,"ROOMS",630,30,14,100);
+   if(px>=0&&(s>>>24)==0)text(c,String.valueOf(seen.cardinality()),733,40,26,ice);
+   box(c,0,59,800,2,line);box(c,288,59,224,2,Nav.colors[region]);
+  }
+  void meter(Canvas c,int x,int y,int w){
+   facet(c,x,y,w,82,11,navy,0xff4267a9);
+   caption(c,"ITEMS",x+51,y+28,14,78);
+   text(c,nav.percent()+"%",x+w-51,y+39,30,GOLD);
+   int fill=nav.percent();float cell=(w-28)/20f;
+   for(int i=0;i<20;i++){
+    box(c,x+14+i*cell,y+54,cell-2,13,0xff283259);
+    float amount=Math.max(0,Math.min(1,(fill-5*i)/5f));
+    if(amount>0)box(c,x+14+i*cell,y+54,(cell-2)*amount,13,i<15?TEAL:magenta);
+   }
   }
   void tracking(boolean value){
    follow=autoFollow=value;zoom=value?2.5f:1;select=0;xoff=yoff=0;
@@ -504,7 +540,7 @@ public class Main extends Activity implements DisplayManager.DisplayListener {
    if(!follow){xoff=Math.max(-mx,Math.min(mx,xoff));yoff=Math.max(-my,Math.min(my,yoff));}
    ox=296-15.5f*ax+xoff;oy=302-15.5f*ay+yoff;
   }
-  boolean room(int x,int y){return x>=0&&x<32&&y>=0&&y<32&&(rooms.get(y*32+x)||seen.get(y*32+x));}
+  boolean room(int x,int y){return x>=0&&x<32&&y>=0&&y<32&&seen.get(y*32+x);}
   boolean link(int x,int y,int dx,int dy){
    if(!room(x+dx,y+dy)||Nav.area(x,y)!=Nav.area(x+dx,y+dy))return false;
    if(dy==0)return true;
@@ -514,12 +550,12 @@ public class Main extends Activity implements DisplayManager.DisplayListener {
    int x=i%32,y=i/32;float l=ox+(x-.5f)*ax,t=oy+(y-.5f)*ay;
    if(l>581||t>530||l+ax<12||t+ay<74)return;
    int col=Nav.colors[Nav.area(x,y)],rgb=col&0xffffff;
-   boolean lit=seen.get(i);
+
    boolean left=link(x,y,-1,0),right=link(x,y,1,0),up=link(x,y,0,-1),down=link(x,y,0,1);
    float d=1.4f*zoom,w=ax-(left?0:d)-(right?0:d),h=ay-(up?0:d)-(down?0:d);
    if(!left)l+=d;if(!up)t+=d;
-   box(c,l,t,w+.25f,h+.25f,(lit?0xad000000:0x38000000)|rgb);
-   int border=(lit?0xff000000:0xc5000000)|rgb;
+   box(c,l,t,w+.25f,h+.25f,0xb9000000|rgb);
+   int border=0xff000000|rgb;
    float z=Math.max(1.2f,zoom*.9f);
    if(!up)box(c,l,t,w,z,border);
    if(!down)box(c,l,t+h-z,w,z,border);
@@ -530,69 +566,54 @@ public class Main extends Activity implements DisplayManager.DisplayListener {
     if(up&&down)box(c,l+w*.24f,t+h*.43f,w*.52f,z,0x77000000|rgb);
    }
   }
+  boolean marker(int i){return mode==0&&nav.visible(i,seen);}
+  float pinX(int i){return ox+Nav.x[i]*ax+(i==34&&marker(35)?-.28f*ax:i==35&&marker(34)?.28f*ax:0);}
   void pin(Canvas c,int i){
-   float x=ox+Nav.x[i]*ax,y=oy+Nav.y[i]*ay;
-   if(i==34)x-=ax*.31f;if(i==35)x+=ax*.31f;
-   boolean got=nav.got.get(i),boss=Nav.boss(i);
-   if(mode==2&&!got&&!boss)return;
-   if(mode==0&&Nav.type[i]==10)return;
-   int col=got?0xffbcf4ff:boss?0xffff5266:GOLD;
-   float r=Math.min(12,4.8f*zoom);
-   if(mode==1&&!got){
-    float fs=Math.min(21,11*zoom);float width=fs*(i>=10?1.14f:.76f);
-    box(c,x-width/2,y-fs*.56f,width,fs*1.13f,0xe0020812);
-    text(c,String.valueOf(i),x,y+fs*.36f,fs,col);
-   }else if(got){
-    dot(c,x,y,r+1,ink);stroke(c,x-r*.65f,y,x-r*.15f,y+r*.5f,r*.36f,col);
-    stroke(c,x-r*.16f,y+r*.51f,x+r*.72f,y-r*.54f,r*.36f,col);
-   }else if(boss){
-    box(c,x-r,y-r,r*2,r*2,ink);edge(c,x-r,y-r,r*2,r*2,col);
-    text(c,"!",x,y+r*.68f,r*1.95f,col);
-   }else{
-    dot(c,x,y,r,ink);dot(c,x,y,r*.65f,col);
-    if(Nav.type[i]==9)dot(c,x,y,r*.29f,ink);
-   }
+   float x=pinX(i),y=oy+Nav.y[i]*ay,r=Math.min(11,4.7f*zoom);
+   boolean boss=Nav.boss(i);
+   dot(c,x,y,r+1,ink);dot(c,x,y,r,boss?magenta:GOLD);dot(c,x,y,r*.64f,ink);
+   stroke(c,x-r*.42f,y,x-r*.1f,y+r*.33f,r*.23f,WHITE);
+   stroke(c,x-r*.1f,y+r*.33f,x+r*.48f,y-r*.35f,r*.23f,WHITE);
   }
   void chart(Canvas c){
-   project();c.save();c.clipRect(12,74,580,530);box(c,12,74,568,456,0xff040f21);
-   for(int j=0;j<=32;j++){
-    int col=j%4==0?0xff112b4b:0xff0a1c34;
-    box(c,ox+(j-.5f)*ax,74,1,456,col);box(c,12,oy+(j-.5f)*ay,568,1,col);
-   }
-   for(int i=0;i<1024;i++)if(rooms.get(i)||seen.get(i))tile(c,i);
-   if(!rooms.isEmpty()||probe)for(int i=1;i<48;i++)pin(c,i);
+   if(!marker(select))select=0;
+   project();c.save();c.clipRect(12,74,580,530);box(c,12,74,568,456,0xff03091d);
+   for(float x=ox-ax/2-ax*(float)Math.ceil((ox-ax/2-12)/ax);x<581;x+=ax)box(c,x,74,1,456,0xff103156);
+   for(float y=oy-ay/2-ay*(float)Math.ceil((oy-ay/2-74)/ay);y<531;y+=ay)box(c,12,y,568,1,0xff103156);
+   for(int i=seen.nextSetBit(0);i>=0;i=seen.nextSetBit(i+1))tile(c,i);
+   for(int i=1;i<48;i++)if(marker(i))pin(c,i);
    if(px>=0){
-    float x=ox+px*ax,y=oy+py*ay;
-    float r=Math.min(15,8*zoom);
-    if(follow){edge(c,x-r-7,y-r-7,2*r+14,2*r+14,TEAL);}
-    if(follow||SystemClock.uptimeMillis()%900<540){dot(c,x,y,r+2,ink);dot(c,x,y,r,WHITE);dot(c,x,y,r*.64f,blue);}
-    edge(c,x-r-2,y-r-2,2*r+4,2*r+4,WHITE);
-   }else if(rooms.isEmpty())text(c,"Waiting for gameplay",296,305,22,MUTED);
+    float x=ox+px*ax,y=oy+py*ay,r=Math.min(14,7*zoom);
+    float ring=r+3+3*(float)Math.sin(SystemClock.uptimeMillis()*.008);
+    p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(2);dot(c,x,y,ring,WHITE);p.setStyle(Paint.Style.FILL);p.setStrokeWidth(1);
+    dot(c,x,y,r,ink);dot(c,x,y,r*.82f,GOLD);dot(c,x,y,r*.45f,WHITE);
+   }else text(c,"Waiting for gameplay",296,305,22,MUTED);
    if(select>0){
-    float x=ox+Nav.x[select]*ax,y=oy+Nav.y[select]*ay;
+    float x=pinX(select),y=oy+Nav.y[select]*ay;
     edge(c,x-ax*.55f,y-ay*.56f,ax*1.1f,ay*1.12f,GOLD);
    }
    c.restore();edge(c,12,74,568,456,line);
-   for(int a:new int[]{12,564})for(int b:new int[]{74,528})box(c,a,b,16,2,ice);
-   tag(c,follow?"TRACKING  /  ON":"SECTORS",598,92,16,TEAL);
-   for(int i=0;i<5;i++){
-    int y=111+i*25;
-    box(c,599,y-9,13,10,Nav.colors[i]);tag(c,Nav.names[i],623,y+2,16,px>=0&&Nav.area(px,py)==i?WHITE:MUTED);
+   for(int side:new int[]{-1,1})for(int top:new int[]{-1,1}){
+    int x=296+284*side,y=302+228*top;
+    stroke(c,x-side*44,y,x-side*15,y,4,ice);
+    stroke(c,x-side*15,y,x,y-top*15,4,ice);
+    stroke(c,x,y-top*15,x,y-top*41,4,ice);
    }
-   box(c,598,229,187,1,line);
-   tag(c,"BOSSES",598,252,16,TEAL);
-   for(int j=0;j<3;j++){
-    int i=j==0?35:j==1?41:46,y=277+j*26;
-    tag(c,Nav.label[i],598,y,18,WHITE);
-    text(c,nav.got.get(i)?"DOWN":"—",762,y,16,nav.got.get(i)?ice:MUTED);
+   meter(c,596,74,192);
+   caption(c,follow?"FOLLOWING":"FREE MAP",692,184,13,170);
+   text(c,px<0?"—":String.format(Locale.ROOT,"%02d   •   %02d",px,py),692,215,20,ice);
+   int row=0;
+   for(int id:new int[]{35,41,46})if(nav.got.get(id)){
+    if(row==0)caption(c,"DEFEATED",692,244,13,168);
+    int y=272+row++*26;
+    dot(c,610,y-6,5,magenta);tag(c,Nav.label[id],625,y,18,WHITE);
    }
-   key(c,mode==0?"PINS":mode==1?"ROUTE  1–47":"COLLECTED",596,348,192,48,mode!=0);
+   key(c,mode==0?"HIDE PINS":"SHOW PINS",596,348,192,48,false);
    key(c,"−",596,409,90,51,false);key(c,"+",698,409,90,51,false);
    key(c,follow?"WORLD MAP":"FOLLOW ME",596,473,192,54,follow);
    if(select>0){
-    String status=Nav.type[select]==10?"Waypoint":Nav.boss(select)?(nav.got.get(select)?"Defeated":"No defeat recorded"):(nav.got.get(select)?"Collected":"Not recorded");
-    box(c,22,480,548,40,0xf0051229);
-    text(c,"#"+select+"   "+Nav.label[select]+"    /    "+status,296,507,20,WHITE);
+    facet(c,25,475,542,42,9,navy,GOLD);
+    text(c,Nav.label[select]+(Nav.boss(select)?"   /   Defeated":"   /   Collected"),296,503,20,WHITE);
    }
   }
   protected void onDraw(Canvas c){
@@ -604,7 +625,7 @@ public class Main extends Activity implements DisplayManager.DisplayListener {
    else{
     String status=probe?"DIAGNOSTIC":!hasPack?"STANDARD NES":data[134]!=0?"HD GRAPHICS ACTIVE":"HD LOADED • WAITING FOR ART";
     text(c,status+"     /     "+data[7]+" × "+data[8],400,98,21,ice);
-    text(c,hasPack?hdSummary:"Metroid HDS 0.7",400,130,17,WHITE);
+    text(c,hasPack?hdSummary:"Metroid HDS 0.8",400,130,17,WHITE);
     key(c,paused?"Resume":"Pause",24,153,752,56,false);
     key(c,"Quick save",24,235,370,56,false);key(c,"Quick load",406,235,370,56,false);
     key(c,"Controls",24,318,370,56,true);key(c,"Return to title",406,318,370,56,false);
@@ -679,17 +700,18 @@ public class Main extends Activity implements DisplayManager.DisplayListener {
     text(c,"Import HD ZIP",400,298,18,TEAL);
    }
    text(c,px<0?"STANDBY":upgraded?"VARIA SUIT":"POWER SUIT",400,495,17,px<0?MUTED:upgraded?GOLD:TEAL);
-   group(c,"WEAPONS",20,107,s,new int[]{2,6,7,0});
-   group(c,"SUIT",548,107,s,new int[]{5});
-   group(c,"MOVEMENT",548,260,s,new int[]{4,1,3});
-   if((s>>>24)>0)chip(c,20,350,"Missiles",s>>>24);
-   if((s&255)>0)chip(c,20,403,"Energy tanks",s&255);
-   if(s==0)text(c,px<0?"Waiting for gameplay":"No upgrades collected",400,523,18,MUTED);
+   int gear=nav.abilities<<8;
+   int left=group(c,"WEAPONS",20,110,gear,new int[]{2,6,7,0});
+   int right=group(c,"SUIT",548,110,gear,new int[]{5});
+   group(c,"MOVEMENT",548,right,gear,new int[]{4,1,3});
+   if((s>>>24)>0){chip(c,20,left,"Missiles",s>>>24);left+=51;}
+   if((s&255)>0)chip(c,20,left,"Energy tanks",s&255);
+   meter(c,548,428,232);
   }
   void chip(Canvas c,int x,int y,String name,int count){
    int id=name.equals("Missiles")?8:name.equals("Energy tanks")?9:Arrays.asList(gears).indexOf(name);
    Bitmap badge=id>=0?graphics.badges[id]:null;
-   box(c,x,y,232,43,0xff0c2038);edge(c,x,y,232,43,line);box(c,x,y,3,43,GOLD);
+   facet(c,x,y,232,43,7,navy,line);box(c,x+7,y,28,2,GOLD);
    if(badge!=null){
     int span=id==8?101:id==9?78:80;
     float scale=id==8?1.73f:id==9?2.12f:2.5f;
@@ -698,15 +720,18 @@ public class Main extends Activity implements DisplayManager.DisplayListener {
    }else tag(c,name,x+15,y+28,20,WHITE);
    if(count>0)text(c,""+count,x+207,y+28,18,GOLD);
   }
-  void group(Canvas c,String title,int x,int y,int s,int[] items){
+  int group(Canvas c,String title,int x,int y,int s,int[] items){
+   int mask=0;for(int id:items)mask|=256<<id;
+   if((s&mask)==0)return y;
    if(!lettering(c,title,x+title.length()*8,y-6,16,225))tag(c,title,x,y,19,ice);box(c,x,y+10,232,1,line);box(c,x,y+9,32,3,GOLD);
    for(int id:items)if((s&(256<<id))!=0){chip(c,x,y+21,gears[id],0);y+=51;}
+   return y+48;
   }
   void pickPin(float x,float y){
    float best=24*24;int found=0;
    for(int i=1;i<48;i++){
-    if(mode==2&&!nav.got.get(i)&&!Nav.boss(i)||mode==0&&Nav.type[i]==10)continue;
-    float dx=ox+Nav.x[i]*ax-x+(i==34?-.31f*ax:i==35?.31f*ax:0),dy=oy+Nav.y[i]*ay-y;
+    if(!marker(i))continue;
+    float dx=pinX(i)-x,dy=oy+Nav.y[i]*ay-y;
     if(dx*dx+dy*dy<best){found=i;best=dx*dx+dy*dy;}
    }
    select=found==select?0:found;
@@ -721,7 +746,7 @@ public class Main extends Activity implements DisplayManager.DisplayListener {
     case 1:if(drag)break;
      if(y>=541&&x>=12&&x<788){remap=false;tab=(int)(x-12)/260;capture=-1;confirm=0;}
      else if(tab==0&&x>=596){
-      if(y>=348&&y<=396){mode=(mode+1)%3;select=0;flash(mode==0?"Gold • pickup   /   Tick • collected":mode==1?"Route numbers • tap a marker for details":"Collected items and bosses");}
+      if(y>=348&&y<=396){mode=1-mode;select=0;}
       if(y>=409&&y<=460){float old=zoom;zoom=Math.min(5,Math.max(1,zoom+(x<692?-1:1)));xoff*=zoom/old;yoff*=zoom/old;}
       if(y>=473&&y<=527)tracking(!follow);
      }else if(tab==0&&x<580&&y>=74&&y<530)pickPin(x,y);
@@ -859,7 +884,7 @@ public class Main extends Activity implements DisplayManager.DisplayListener {
     box(c,426,py-31,428,62,0xd204091c);edge(c,426,py-31,428,62,ice);
     if(!lettering(c,"PRESS START",640,py,26,380))text(c,"P R E S S    S T A R T",640,py+11,30,WHITE);
     box(c,0,660,1280,60,hd?0x65020310:0xe5020310);
-    text(c,note.isEmpty()?"M E T R O I D   H D S       /       0.7       •       A Y N   T H O R":note,640,698,18,ice);
+    text(c,note.isEmpty()?"M E T R O I D   H D S       /       0.8       •       A Y N   T H O R":note,640,698,18,ice);
     return;
    }
    box(c,0,0,1280,720,0xc1030314);
