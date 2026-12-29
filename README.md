@@ -1,6 +1,22 @@
-# Metroid-HD-AYN-Thor
+# Metroid HDS
 
-Metroid HD dual-screen Android emulator for AYN Thor
+Dual-screen Android NES frontend for AYN Thor. Previously named Atlas Dual.
+
+## 0.6 • Thor test build
+
+[Download Metroid HDS 0.6](releases/Metroid-HDS-0.6.apk?raw=true) · [Screen preview](releases/Preview-0.6.jpg)
+
+Install over 0.5 using Update. The app label and icon changed. The package ID, certificate, imports, controller settings and save paths are unchanged. Keep the prior installation intact. APK SHA-256 `4c30872166cd7a831337e3bc92f511c3e4fece3226d855bd53fd4d11083d7f56`.
+
+![Metroid HDS desktop layout previews with simulated gameplay data](releases/Preview-0.6.jpg)
+
+* Press Start or tap the title, then choose Start HD with your existing import.
+* The lower tabs are Map, Samus and System. Choose System → Controls to remap, then tap System to return. Controls are also available from the launcher under System.
+* From the launcher choose System → Artwork to select a landscape title image and individual standard and Varia portraits. Use a transparent PNG with a single pose for each portrait. The Varia portrait is used when its upgrade flag is set. Images are stored privately on your device. Restore defaults removes only these local artwork copies.
+* The built-in title lettering, orbital background and equipment diagram are original. No game screenshots, sprites or HD pack files are bundled. Gameplay pack import and custom menu pictures are separate.
+* Desktop checks covered title navigation, controls, item flags, boss tracking, ZIP import handling, APK signatures and sample layouts. Physical display routing and the Android image picker still need a device test.
+
+## Earlier builds
 
 ## Atlas Dual 0.5 • Thor test build
 
@@ -34,13 +50,13 @@ Close the old app, open AtlasDual-0.4.apk and select Update. Keep the old instal
 
 The Android frontend now renders each HD frame only through the libretro path. The desktop decoder previously ran simultaneously on the same tile and condition objects. The renderer also skips incomplete tile buffers and out-of-range background blocks. Standard NES playback keeps its original path. Large tile rule lists are filtered for the current frame using frame-wide memory and timing tests while preserving per-pixel conditions and ordering.
 
-Tap Launch HD with the existing import. Test the title screen before touching quick load. If Android terminates the process, reopen the app and read the message on the launcher before playing again. The local record stores coarse startup milestones and, on Android 11 or newer when available, displays the most recent process exit reason. The report is a clue, not a precise crash log. A force stop or Android reclaiming a background process can also leave a record.
+Tap Start HD with the existing import. Test the title screen before touching quick load. If Android terminates the process, reopen the app and read the message on the launcher before playing again. The local record stores coarse startup milestones and, on Android 11 or newer when available, displays the most recent process exit reason. The report is a clue, not a precise crash log. A force stop or Android reclaiming a background process can also leave a record.
 
 After building the Linux test and running check.sh, use python3 hdregression.py /path/to/MetroidHD.zip with a trusted local inner archive to check two cartridge configurations and repeat launches. The script uses the supplied manifest and image filenames, blank test images, and original test programs. It skips all audio, retail ROMs and pack patches.
 
 ## 0.3 HD loader fix
 
-Press Launch HD with the existing import. Check System on the lower display after the title screen. HD GRAPHICS ACTIVE reports that the HD renderer has called a custom tile or background drawing path since launch. The status is not based on scaling alone. The number of paths fixed records case-insensitive lookups. File lookup prefers an exact path, handles Windows separators and accepts only a unique case-insensitive alternative. Missing required PNGs now stop HD startup with the name and line. Missing optional backgrounds can still be skipped. For example, the Google Drive archive omits LavaAirGlow0.png. No missing artwork is supplied by this build.
+Press Start HD with the existing import. Check System on the lower display after the title screen. HD GRAPHICS ACTIVE reports that the HD renderer has called a custom tile or background drawing path since launch. The status is not based on scaling alone. The number of paths fixed records case-insensitive lookups. File lookup prefers an exact path, handles Windows separators and accepts only a unique case-insensitive alternative. Missing required PNGs now stop HD startup with the name and line. Missing optional backgrounds can still be skipped. For example, the Google Drive archive omits LavaAirGlow0.png. No missing artwork is supplied by this build.
 
 The 0.2 loader could save unmodified NES state under a pack profile when HD loading failed. Do not quick-load such a state into the patched game. Start from the title screen to test. No save conversion is performed.
 
@@ -48,17 +64,17 @@ The 0.2 loader could save unmodified NES state under a pack profile when HD load
 
 The top strip shows the sector, map coordinates, energy and missiles. The player flashes white and blue. Map geometry comes from your imported US game. Bright cells are visited. The five sector boundaries and corridor joins are approximations, not a collision or door map. The interface uses original blue instrument graphics. The route labels follow the supplied numbered NES map based on Rick N. Bruns' map. No reference bitmap is included.
 
-Tap PINS to cycle through Route 1–47, Collected and Pins. Gold indicates pickup locations, ticks mark recorded pickups or boss defeats, red marks bosses. Route numbers include lifts and other waypoints. Tap a marker for its name and status. Zoom in for crowded rooms, especially 34 and 35. Drag to pan and tap Follow Me to resume following. R1 cycles Map, Suit, Controls and System.
+Tap PINS to cycle through Route 1–47, Collected and Pins. Gold indicates pickup locations, ticks mark recorded pickups or boss defeats, red marks bosses. Route numbers include lifts and other waypoints. Tap a marker for its name and status. Zoom in for crowded rooms, especially 34 and 35. Drag to pan and tap Follow Me to resume following. R1 cycles Map, Samus and System in 0.6.
 
 The history reader used in US gameplay decodes two-byte records, skipping doors. Kraid and Ridley use statue flags. Mother Brain uses the live Tourian hit count or escape countdown, not a persistent completion flag. The two Ice Beam locations may have no permanent history. Only an observed pickup or matching log entry identifies the location. Switching beams or restoring saves can change those markers. Hacked game layouts can cause incorrect markers. The map retains visited cells across a quick load, but item and boss flags are read again from current game memory. The test program uses artificial telemetry.
 
 ## First run
 
 1. Switch on the lower screen. Launch Atlas Dual on the upper display. Disconnect external displays for this test. The app uses the first active secondary display it can present to.
-2. Tap Test displays. The top should cycle colours. Hold A for green. Look for a 512 × 480 readout on the lower screen (overscan settings can change height). Left and right move the marker. The test uses its own files, a minimal 2× pack and no game assets.
+2. Tap System → Test displays. The top should cycle colours. Hold A for green. Look for a 512 × 480 readout on the lower screen (overscan settings can change height). Left and right move the marker. The test uses its own files, a minimal 2× pack and no game assets.
 3. Try System → Quick save, move, then tap Quick load twice. Press Back to return to the launcher. Save before leaving. Quick save overwrites the single slot for that profile. Imported data and saves are private to this installation. Uninstalling clears them.
 4. For the Aclectico Google Drive distribution, the complete UnZipMeFirstMetroidHD_V2_0.zip or its inner OpenMeMetroidHD/MetroidHD.zip is supported. Import your own original unpatched US Metroid .nes file, then import a trusted Metroid HD 2.0 ZIP with exactly one hires.txt and all referenced files inside its folder. Keep filenames and case intact. If you have a 7z, multiple variants or nested ZIPs, extract the desired variant and zip its folder first. Limit 2 GiB extracted and 24,000 entries. Allow space for the previous pack during replacement.
-5. Press Launch HD when a pack is present. A pack with patch records must list the exact ROM hash. The resolution in System is the actual video output. A width near 256 suggests the pack did not activate. A higher value verifies scaling only. Check the artwork too. Use Play without HD to isolate pack problems.
+5. Press Start HD when a pack is present. A pack with patch records must list the exact ROM hash. The resolution in System is the actual video output. A width near 256 suggests the pack did not activate. A higher value verifies scaling only. Check the artwork too. Use Play without HD to isolate pack problems.
 6. Use D-pad or left stick, A, B, Start and Select. L1 pauses emulation, R1 cycles tabs. With one display R1 also shows and hides the panel. Tap map + or − to zoom, drag to pan and tap Follow Me to recenter. In System, tap Quick load twice to confirm.
 
 ## Limitations

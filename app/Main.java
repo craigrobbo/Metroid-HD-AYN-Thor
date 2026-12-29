@@ -38,6 +38,23 @@ public class Main extends Activity implements DisplayManager.DisplayListener {
  Thread worker;
  boolean busy,probe;
  Launcher launcher;
+ Bitmap[] art=new Bitmap[3];
+ boolean introduced;
+ File imageFile(int i){return new File(home,"display"+i+".img");}
+ Bitmap readImage(File file,int i){
+  BitmapFactory.Options opt=new BitmapFactory.Options();opt.inJustDecodeBounds=true;
+  BitmapFactory.decodeFile(file.getPath(),opt);
+  if(opt.outWidth<1||opt.outHeight<1||opt.outWidth>16384||opt.outHeight>16384)return null;
+  int limit=i==0?2048:1024;
+  opt.inSampleSize=1;
+  while(Math.max(opt.outWidth,opt.outHeight)/opt.inSampleSize>limit)opt.inSampleSize*=2;
+  opt.inJustDecodeBounds=false;return BitmapFactory.decodeFile(file.getPath(),opt);
+ }
+ void clearImages(){
+  for(int i=0;i<3;i++)if(!imageFile(i).exists()||imageFile(i).delete())art[i]=null;
+  menu("Default artwork restored.");
+ }
+
  final Bindings bindings=new Bindings();
  int capture=-1;
  volatile int underruns;
@@ -60,6 +77,7 @@ public class Main extends Activity implements DisplayManager.DisplayListener {
   SharedPreferences prefs=getSharedPreferences("controller",0);
   for(int i=0;i<bindings.keys.length;i++)bindings.bind(i,prefs.getInt("k"+i,Bindings.defaults[i]));
   autoFollow=prefs.getBoolean("follow",true);
+  for(int i=0;i<3;i++)if(imageFile(i).isFile())art[i]=readImage(imageFile(i),i);
   dm.registerDisplayListener(this,null);menu(lastRun());
  }
  // Store a few checkpoints only, never a frame-by-frame log.
@@ -103,7 +121,7 @@ public class Main extends Activity implements DisplayManager.DisplayListener {
   profile=null;dismiss();stage=null;board=null;worker=null;busy=false;output=null;capture=-1;
   launcher=new Launcher();launcher.note=note;setContentView(launcher);hide(getWindow());
  }
- void pick(int type){startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),type);}
+ void pick(int type){startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(type>=3?"image/*":"*/*"),type);}
  static void copy(InputStream in,File f,long limit)throws IOException{
   byte[] buf=new byte[65536];f.getParentFile().mkdirs();
   try(OutputStream out=new FileOutputStream(f)){int n;while((n=in.read(buf))!=-1){if((limit-=n)<0)throw new IOException("File too large");out.write(buf,0,n);}}
@@ -164,8 +182,18 @@ public class Main extends Activity implements DisplayManager.DisplayListener {
      File t=new File(home,"import.tmp");copy(src,t,8388608);
      try(DataInputStream d=new DataInputStream(new FileInputStream(t))){if(t.length()<16400||d.readInt()!=0x4e45531a)throw new IOException("Expected an iNES .nes file");}
      install(t,new File(home,"Game.nes"));
+    }else if(type>=3&&type<=5){
+     int i=type-3;File f=new File(home,"image.tmp");
+     try{
+      copy(src,f,24L*1024*1024);
+      Bitmap bitmap=readImage(f,i);
+      if(bitmap==null)throw new IOException("Choose a PNG, JPEG or WebP image.");
+      install(f,imageFile(i));
+      runOnUiThread(()->{art[i]=bitmap;if(i==0)introduced=false;menu("Artwork saved on this device.");});
+     }finally{f.delete();}
+     return;
     }else unpack(src);
-    runOnUiThread(()->menu(type==1?"ROM imported.":"HD files copied. Select Play HD to verify graphics."));
+    runOnUiThread(()->menu(type==1?"ROM imported.":"HD files copied. Select Start HD to verify graphics."));
    }catch(Exception e){runOnUiThread(()->menu("Import failed • "+e.getMessage()));}
   }).start();
  }
@@ -312,8 +340,9 @@ public class Main extends Activity implements DisplayManager.DisplayListener {
  }
  public void onBackPressed(){
   if(capture>=0){capture=-1;if(board!=null)board.invalidate();if(launcher!=null)launcher.invalidate();}
+  else if(stage!=null&&board!=null&&board.remap){board.remap=false;board.invalidate();}
   else if(stage!=null)quit=true;
-  else if(launcher!=null&&launcher.edit){launcher.edit=false;launcher.invalidate();}
+  else if(launcher!=null&&launcher.page>0){launcher.back();}
   else if(!busy)super.onBackPressed();
  }
  public boolean dispatchKeyEvent(KeyEvent e){
@@ -334,11 +363,12 @@ public class Main extends Activity implements DisplayManager.DisplayListener {
   if(first&&board!=null){
    if(action==4)paused=!paused;
    if(action==5){
+    board.remap=false;
     if(second==null&&board.getVisibility()!=0)board.setVisibility(0);
-    else if(second==null&&board.tab==3){board.tab=0;board.setVisibility(8);}
-    else board.tab=(board.tab+1)%4;
+    else if(second==null&&board.tab==2){board.tab=0;board.setVisibility(8);}
+    else board.tab=(board.tab+1)%3;
    }
-   if(action==6){board.tab=0;board.setVisibility(0);board.tracking(!board.follow);}
+   if(action==6){board.remap=false;board.tab=0;board.setVisibility(0);board.tracking(!board.follow);}
    board.invalidate();
   }
   return true;
@@ -359,12 +389,12 @@ public class Main extends Activity implements DisplayManager.DisplayListener {
   final int ink=0xff030b1b,ice=0xff8edaff,blue=0xff188bff,line=0xff205084,deep=0xff0a2040;
   final Paint p=new Paint(3);
   final Typeface face=Typeface.create("sans-serif-condensed",1);
-  int tab,select,mode;
+  int tab,select,mode;boolean remap;
   float zoom=autoFollow?2.5f:1,xoff,yoff,tx,ty,fx,fy;
   boolean drag,follow=autoFollow;
   long confirm;
   float ax,ay,ox,oy;
-  final String[] tabs={"MAP","SUIT","CONTROLS","SYSTEM"};
+  final String[] tabs={"MAP","SAMUS","SYSTEM"};
   final String[] gears={"Bombs","High jump","Long beam","Screw attack","Morph ball","Varia suit","Wave beam","Ice beam"};
   Board(Context c){super(c);setBackgroundColor(ink);p.setTypeface(face);}
   void box(Canvas c,float x,float y,float w,float h,int col){p.setColor(col);c.drawRect(x,y,x+w,y+h,p);}
@@ -506,20 +536,20 @@ public class Main extends Activity implements DisplayManager.DisplayListener {
    if(starting){text(c,hasPack?"Preparing HD graphics…":"Loading cartridge…",400,300,23,ice);postInvalidateDelayed(200);return;}
    if(tab==0)chart(c);
    else if(tab==1)suit(c,px<0?0:s);
-   else if(tab==2)controls(c,-1);
+   else if(remap)controls(c,-1);
    else{
     String status=probe?"DIAGNOSTIC":!hasPack?"STANDARD NES":data[134]!=0?"HD GRAPHICS ACTIVE":"HD LOADED • WAITING FOR ART";
     text(c,status+"     /     "+data[7]+" × "+data[8],400,98,21,ice);
-    text(c,hasPack?hdSummary:"Atlas Dual 0.5",400,130,17,WHITE);
+    text(c,hasPack?hdSummary:"Metroid HDS 0.6",400,130,17,WHITE);
     key(c,paused?"Resume":"Pause",24,153,752,56,false);
     key(c,"Quick save",24,235,370,56,false);key(c,"Quick load",406,235,370,56,false);
-    key(c,"Return to launcher",24,318,752,56,false);
+    key(c,"Controls",24,318,370,56,true);key(c,"Return to title",406,318,370,56,false);
     text(c,"Audio underruns   "+underruns,400,425,21,underruns>0?GOLD:WHITE);
     text(c,bindings.label(4)+"   Pause      "+bindings.label(5)+"   Next tab",400,463,21,ice);
     text(c,"One manual slot • Save before leaving",400,510,19,MUTED);
    }
-   for(int i=0;i<4;i++)key(c,tabs[i],12+195*i,541,190,50,tab==i);
-   if(tab!=2&&SystemClock.uptimeMillis()<until){box(c,16,76,559,46,0xf0143153);text(c,message,296,106,20,GOLD);}
+   for(int i=0;i<3;i++)key(c,i==2&&remap?"‹  SYSTEM":tabs[i],12+260*i,541,254,50,tab==i);
+   if(!remap&&SystemClock.uptimeMillis()<until){box(c,16,76,559,46,0xf0143153);text(c,message,296,106,20,GOLD);}
    postInvalidateDelayed(180);
   }
   void controlAction(int i){
@@ -542,7 +572,7 @@ public class Main extends Activity implements DisplayManager.DisplayListener {
    box(c,26,167,364,175,deep);edge(c,26,167,364,175,line);
    box(c,130,179,139,151,ink);edge(c,130,179,139,151,blue);
    for(int i=0;i<6;i++)box(c,151+i*18,254,9,14,0xff143e67);
-   text(c,"ATLAS",200,243,23,ice);
+   text(c,"HDS",200,243,23,ice);
    cap(c,102,55,147);cap(c,104,105,147);cap(c,105,307,147);cap(c,103,357,147);
    cap(c,106,77,215);cap(c,107,331,308);
    cap(c,100,294,220);cap(c,99,331,184);cap(c,96,368,220);cap(c,97,331,256);
@@ -565,10 +595,18 @@ public class Main extends Activity implements DisplayManager.DisplayListener {
    path.close();p.setColor(col);c.drawPath(path,p);p.setStyle(Paint.Style.STROKE);
    p.setColor(ice);p.setStrokeWidth(1.3f);c.drawPath(path,p);p.setStyle(Paint.Style.FILL);p.setStrokeWidth(1);
   }
+  void image(Canvas c,Bitmap bitmap,float x,float y,float w,float h){
+   float k=Math.min(w/bitmap.getWidth(),h/bitmap.getHeight());
+   float dx=bitmap.getWidth()*k/2,dy=bitmap.getHeight()*k/2;
+   p.setColor(WHITE);p.setFilterBitmap(k<1);c.drawBitmap(bitmap,null,new RectF(x-dx,y-dy,x+dx,y+dy),p);p.setFilterBitmap(true);
+  }
   void suit(Canvas c,int s){
    int armour=(s&0x2000)!=0?0xff986224:0xff15599a;
    for(int i=0;i<3;i++){p.setStyle(Paint.Style.STROKE);dot(c,400,294,86+19*i,line);p.setStyle(Paint.Style.FILL);}
    for(int y=125;y<=472;y+=11)box(c,395,y,10,1,line);
+   Bitmap portrait=(s&0x2000)!=0&&art[2]!=null?art[2]:art[1];
+   if(portrait!=null)image(c,portrait,400,293,266,342);
+   else{
    for(int side:new int[]{-1,1}){
     c.save();c.translate(400,0);c.scale(side,1);
     plate(c,armour,6,302,37,295,47,350,22,375,11,359);
@@ -585,7 +623,8 @@ public class Main extends Activity implements DisplayManager.DisplayListener {
    plate(c,ink,378,151,422,151,414,171,386,171);
    box(c,386,157,27,5,0xff78ffed);
    dot(c,400,228,15,ink);dot(c,400,228,9,TEAL);dot(c,400,228,5,WHITE);
-   text(c,"SUIT  SCAN",400,103,18,ice);
+   }
+   text(c,"S A M U S",400,103,19,ice);
    text(c,px<0?"STANDBY":"ONLINE",400,487,16,px<0?MUTED:TEAL);
    group(c,"WEAPONS",20,107,s,new int[]{2,6,7,0});
    group(c,"SUIT",548,107,s,new int[]{5});
@@ -619,20 +658,20 @@ public class Main extends Activity implements DisplayManager.DisplayListener {
     case 2:if(Math.abs(x-fx)+Math.abs(y-fy)>9)drag=true;
      if(drag&&tab==0&&fx<580&&fy>74&&fy<530){follow=false;xoff+=x-tx;yoff+=y-ty;select=0;}tx=x;ty=y;break;
     case 1:if(drag)break;
-     if(y>=541&&x>=12&&x<788){tab=(int)(x-12)/195;capture=-1;confirm=0;}
+     if(y>=541&&x>=12&&x<788){remap=false;tab=(int)(x-12)/260;capture=-1;confirm=0;}
      else if(tab==0&&x>=596){
       if(y>=348&&y<=396){mode=(mode+1)%3;select=0;flash(mode==0?"Gold • pickup   /   Tick • collected":mode==1?"Route numbers • tap a marker for details":"Collected items and bosses");}
       if(y>=409&&y<=460){float old=zoom;zoom=Math.min(5,Math.max(1,zoom+(x<692?-1:1)));xoff*=zoom/old;yoff*=zoom/old;}
       if(y>=473&&y<=527)tracking(!follow);
      }else if(tab==0&&x<580&&y>=74&&y<530)pickPin(x,y);
-     else if(tab==2)controlTouch(x,y);
-     else if(tab==3){
+     else if(tab==2&&remap)controlTouch(x,y);
+     else if(tab==2){
       if(y>=153&&y<=209)paused=!paused;
       if(y>=235&&y<=291){
        if(x<400)command=1;
        else if(SystemClock.uptimeMillis()<confirm){command=2;confirm=0;}else{flash("Tap Quick load again to restore");confirm=until;}
       }
-      if(y>=318&&y<=374)quit=true;
+      if(y>=318&&y<=374){if(x<400){remap=true;confirm=0;}else{introduced=false;quit=true;}}
      }break;
    }
    invalidate();return true;
@@ -640,102 +679,158 @@ public class Main extends Activity implements DisplayManager.DisplayListener {
  }
  class Launcher extends Board {
   final boolean rom=new File(home,"Game.nes").isFile(),pack=new File(home,"HdPacks/Game/hires.txt").isFile();
-  final String[] options={rom?(pack?"Launch HD":"Launch NES"):"Select NES cartridge","Import NES","Import HD ZIP","Controls","Test displays",pack&&rom?"Play without HD":"Setup guide"};
-  int index,row;boolean edit;String note="";
+  int page=introduced?1:0,index,row;String note="";
   float scale,left,top;
+  final String[] options={rom?(pack?"Start HD":"Start NES"):"Select cartridge","Import NES","Import HD ZIP","System",pack&&rom?"Play without HD":"Setup guide","Title screen"};
+  final String[] system={"Controls","Artwork","Test displays","Back"};
+  final String[] images={"Title background","Standard portrait","Varia portrait","Restore defaults","Back"};
+  final String[] hints={"Choose a title image. A landscape crop works best.","Use one standing pose with a transparent background.","Shown when the Varia suit is active.","Remove the three custom pictures from this app.","Return to System"};
   Launcher(){super(Main.this);setFocusable(true);setFocusableInTouchMode(true);}
+  String[] list(){return page==1?options:page==2?system:images;}
+  void change(int next){
+   introduced=next!=0;page=next;index=row=0;capture=-1;note="";confirm=0;invalidate();
+  }
+  void back(){if(page==1)change(0);else if(page==2)change(1);else change(2);}
   void choose(int i){
    if(busy)return;
+   if(page==0){change(1);return;}
+   if(page==4){controlAction(i);return;}
    index=i;
-   switch(i){
+   if(page==3){
+    if(i<3)pick(i+3);
+    else if(i==3){
+     if(SystemClock.uptimeMillis()<confirm)clearImages();
+     else{note="Select again to remove your custom pictures.";confirm=SystemClock.uptimeMillis()+4000;}
+    }else back();
+   }else if(page==2){
+    if(i==0)change(4);else if(i==1)change(3);else if(i==2)launch(true);else back();
+   }else switch(i){
     case 0:if(rom){plain=false;launch(false);}else pick(1);break;
     case 1:pick(1);break;
     case 2:pick(2);break;
-    case 3:edit=true;break;
-    case 4:launch(true);break;
-    case 5:if(pack&&rom){plain=true;launch(false);}else note="Import your original US .nes file, then select the HD ZIP containing hires.txt.";break;
+    case 3:change(2);break;
+    case 4:if(pack&&rom){plain=true;launch(false);}else note="Select your US .nes file, then the HD ZIP containing hires.txt.";break;
+    case 5:change(0);break;
    }
    invalidate();
   }
   boolean keyPress(int code,boolean first){
    if(code!=96&&code!=97&&code!=66&&code!=23&&code!=108&&(code<19||code>22))return false;
    if(!first||busy)return true;
-   if(code==97){if(edit)edit=false;}
+   if(code==97){if(page>0)back();}
    else if(code>=19&&code<=22){
-    if(edit)row=(row+(code==19||code==21?7:1))%8;
-    else if(code==19)index=index==0?5:index<=2?0:index-2;
-    else if(code==20)index=index==0?1:index>=4?0:Math.min(5,index+2);
-    else index=(index+(code==21?5:1))%6;
-   }else if(edit)controlAction(row);else choose(index);
+    int d=code==19||code==21?-1:1;
+    if(page==4)row=(row+d+8)%8;
+    else if(page>0){int n=list().length;index=(index+d+n)%n;note="";confirm=0;}
+   }else choose(page==4?row:index);
    invalidate();return true;
   }
-  void card(Canvas c,int i,int x,int y,int w,int h){
-   boolean active=index==i;
-   int border=active?0xff79edff:0xff235685;
-   box(c,x,y,w,h,active?0xff0c528b:0xee0b203b);edge(c,x,y,w,h,border);
-   box(c,x,y,active?6:2,h,border);box(c,x+w-26,y+h-3,26,3,border);
-   if(i==0){
-    tag(c,options[i],x+27,y+44,31,WHITE);tag(c,rom?"01   /   START MISSION":"01   /   FIRST LAUNCH",x+29,y+70,15,ice);
-    plate(c,ice,x+w-54,y+28,x+w-31,y+45,x+w-54,y+62);
-   }else{
-    tag(c,"0"+(i+1),x+16,y+37,14,active?WHITE:TEAL);
-    tag(c,options[i],x+48,y+38,20,WHITE);
+  // Original angular lettering on a 100 by 100 grid.
+  final String letters="METROIDHS";
+  final String[] contours={
+   "0,100 0,0 25,0 50,43 75,0 100,0 100,100 75,100 75,42 50,81 25,42 25,100",
+   "0,0 100,0 90,21 25,21 25,39 83,39 73,59 25,59 25,79 100,79 90,100 0,100",
+   "0,0 100,0 92,23 63,23 63,100 37,100 37,23 8,23",
+   "0,100 0,0 82,0 100,18 100,48 80,63 100,100 71,100 52,66 25,66 25,100|25,21 25,45 68,45 75,38 75,28 68,21",
+   "0,21 21,0 79,0 100,21 100,79 79,100 21,100 0,79|26,29 26,71 34,79 66,79 74,71 74,29 66,21 34,21",
+   "0,0 100,0 100,100 0,100",
+   "0,0 73,0 100,25 100,75 73,100 0,100|26,21 26,79 61,79 74,66 74,34 61,21",
+   "0,0 26,0 26,38 74,38 74,0 100,0 100,100 74,100 74,60 26,60 26,100 0,100",
+   "19,0 100,0 89,21 31,21 25,27 25,34 31,40 81,40 100,58 100,81 81,100 0,100 11,79 68,79 75,72 75,66 69,60 19,60 0,42 0,18"
+  };
+  Path word(String value){
+   Path path=new Path();path.setFillType(Path.FillType.EVEN_ODD);float cursor=0;
+   for(char letter:value.toCharArray()){
+    float w=letter=='I'?.32f:1;
+    for(String poly:contours[letters.indexOf(letter)].split("[|]")){
+     boolean first=true;
+     for(String point:poly.split(" ")){
+      String[] pair=point.split(",");float y=Integer.parseInt(pair[1]),x=cursor+w*Integer.parseInt(pair[0])+(100-y)*.14f;
+      if(first)path.moveTo(x,y);else path.lineTo(x,y);first=false;
+     }
+     path.close();
+    }
+    cursor+=100*w+8;
    }
+   return path;
+  }
+  final Path title=word("METROID"),suffix=word("HDS");
+  void logo(Canvas c,Path path,float x,float y,float k,boolean fire){
+   c.save();c.translate(x,y);c.scale(k,k);p.setStyle(Paint.Style.STROKE);p.setStrokeJoin(Paint.Join.ROUND);
+   p.setStrokeWidth(12);p.setColor(0xff050313);c.drawPath(path,p);
+   p.setStrokeWidth(3);p.setColor(fire?0xffffcb56:0xff9fffff);c.drawPath(path,p);
+   p.setStyle(Paint.Style.FILL);p.setStrokeWidth(1);p.setColor(WHITE);
+   int[] colors=fire?new int[]{0xfffff5be,0xffffaf20,0xffff5417,0xffae062d,0xffff5923}:new int[]{WHITE,0xff8cffff,0xff29caff,0xff164eb5,TEAL};
+   p.setShader(new LinearGradient(0,0,0,100,colors,new float[]{0,.32f,.51f,.78f,1},Shader.TileMode.CLAMP));
+   c.drawPath(path,p);p.setShader(null);c.restore();
   }
   void sky(Canvas c){
-   p.setShader(new RadialGradient(268,325,540,0xff104777,0xff020817,Shader.TileMode.CLAMP));
-   box(c,0,0,1280,720,WHITE);p.setShader(null);
-   Random r=new Random(51);
-   for(int i=0;i<420;i++)dot(c,r.nextInt(1280),r.nextInt(720),i%31==0?1.9f:.8f,i%4==0?WHITE:0x9997dffa);
-   c.save();c.translate(268,588);c.rotate(-17);
-   for(int i=0;i<5;i++){p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(i==0?3:1);dot(c,0,0,214+9*i,i==0?TEAL:0x553384ba);}
-   p.setStrokeWidth(1);p.setStyle(Paint.Style.FILL);
-   p.setShader(new RadialGradient(-10,65,272,new int[]{0xff020615,0xff061833,0xff104e83,0xff39b6f8,0xffdeffff},new float[]{0,.65f,.90f,.975f,1},Shader.TileMode.CLAMP));
-   dot(c,0,0,208,WHITE);p.setShader(null);
-   for(int i=0;i<80;i++){float y=-198+r.nextInt(306);float w=(float)Math.sqrt(208*208-y*y);
-    float x=-w+r.nextFloat()*w*1.2f;box(c,x,y,w*r.nextFloat()*.68f,1+r.nextInt(4),0x185ad3ff);}
-   dot(c,0,-234,6,GOLD);dot(c,0,-234,3,WHITE);c.restore();
-   p.setShader(new LinearGradient(0,380,0,657,0x00000816,0xff020817,Shader.TileMode.CLAMP));
-   box(c,0,380,1280,340,WHITE);p.setShader(null);
+   box(c,0,0,1280,720,0xff02030d);
+   if(art[0]!=null){image(c,art[0],640,360,1280,720);return;}
+   Random r=new Random(107);
+   for(int i=0;i<590;i++){
+    int x=r.nextInt(1280),y=r.nextInt(710);
+    dot(c,x,y,i%23==0?1.7f:.9f,i%3==0?WHITE:0xff577caf);
+    if(i%73==0){box(c,x-5,y,11,1,ice);box(c,x,y-5,1,11,ice);}
+   }
+   p.setShader(new RadialGradient(570,1310,994,new int[]{0xff03031a,0xff13114a,0xff35468e,0xff47beed,0xffc1faff,0x672861dd,0x002c55ff},new float[]{0,.77f,.85f,.877f,.88f,.891f,1},Shader.TileMode.CLAMP));
+   box(c,0,305,1280,415,WHITE);p.setShader(null);
+   for(int i=0;i<96;i++){
+    int x=r.nextInt(1280),y=445+r.nextInt(283);
+    if(Math.hypot(x-570,y-1310)<853)box(c,x,y,2+r.nextInt(6),2,0x8effae53);
+   }
+   p.setShader(new LinearGradient(0,500,0,720,0x00000000,0xff02030d,Shader.TileMode.CLAMP));
+   box(c,0,500,1280,220,WHITE);p.setShader(null);
   }
   protected void onDraw(Canvas c){
    scale=Math.min(getWidth()/1280f,getHeight()/720f);left=(getWidth()-1280*scale)/2;top=(getHeight()-720*scale)/2;
    c.translate(left,top);c.scale(scale,scale);sky(c);
-   if(edit){
-    box(c,0,0,1280,720,0xd0020816);c.translate(160,0);c.scale(1.2f,1.2f);
-    controls(c,row);key(c,"‹   BACK TO LAUNCHER",26,532,750,52,false);return;
+   if(page==0){
+    if(art[0]==null){
+     logo(c,title,127,122,1.5f,true);logo(c,suffix,513,311,.78f,false);
+     for(int i=0;i<3;i++){box(c,281+i*35,337+i*9,201-i*35,3,TEAL);box(c,799,337+i*9,201-i*35,3,TEAL);}
+    }
+    box(c,400,549,480,68,0xeb04091c);edge(c,400,549,480,68,ice);
+    text(c,"P R E S S    S T A R T",640,594,30,WHITE);
+    box(c,0,660,1280,60,0xe5020310);
+    text(c,note.isEmpty()?"M E T R O I D   H D S       /       0.6       •       A Y N   T H O R":note,640,698,18,ice);
+    return;
    }
-   box(c,50,46,7,19,TEAL);tag(c,"A T L A S     /     T H O R     +     D U A L   S C R E E N",70,62,16,ice);
-   tag(c,"BUILD   0.5",1118,62,17,MUTED);box(c,50,86,1180,1,line);
-   tag(c,"O R B I T A L     S U R V E Y",71,181,17,TEAL);
-   p.setTextSkewX(-.16f);tag(c,"ATLAS",56,283,114,WHITE);tag(c,"DUAL",67,349,62,ice);p.setTextSkewX(0);
-   box(c,71,371,89,5,GOLD);box(c,166,371,23,5,TEAL);
-   tag(c,"Z E B E S    /    0 1",71,558,16,ice);
-   tag(c,"MISSION  SELECT",642,165,25,WHITE);
-   for(int i=0;i<2;i++){
-    boolean ok=i==0?rom:pack;int x=990+i*127;dot(c,x,157,5,ok?0xff65f8d2:MUTED);
-    tag(c,(i==0?"NES":"HD")+(ok?"  OK":"  —"),x+13,163,16,ok?ice:MUTED);
+   box(c,0,0,1280,720,0xc1030314);
+   if(page==4){
+    c.translate(160,0);c.scale(1.2f,1.2f);controls(c,row);key(c,"‹   BACK TO SYSTEM",26,532,750,52,false);return;
    }
-   card(c,0,640,194,574,90);
-   for(int i=1;i<=4;i++)card(c,i,640+((i-1)%2)*294,300+((i-1)/2)*76,280,60);
-   card(c,5,640,452,574,60);
-   tag(c,"D-pad   Navigate           A   Select           B   Return",642,557,18,MUTED);
-   box(c,50,606,1180,1,line);
-   String msg=note.isEmpty()?"Import a cartridge and optional HD pack. Back returns here during play.":note;
-   p.setTextSize(20);int split=p.breakText(msg,true,1140,null);
-   tag(c,msg.substring(0,split),60,648,20,note.isEmpty()?ice:GOLD);
-   if(split<msg.length())tag(c,msg.substring(split,Math.min(msg.length(),split+p.breakText(msg.substring(split),true,1140,null))),60,676,20,GOLD);
+   logo(c,title,61,100,.78f,true);logo(c,suffix,211,205,.61f,false);
+   text(c,page==1?"M I S S I O N   S E L E C T":page==2?"S Y S T E M":"A R T W O R K",330,341,27,WHITE);
+   box(c,113,371,434,2,line);
+   if(page==3&&index<3&&art[index]!=null)image(c,art[index],330,487,414,186);
+   else{
+    text(c,rom?"CARTRIDGE   /   READY":"CARTRIDGE   /   EMPTY",330,431,21,rom?ice:MUTED);
+    text(c,pack?"HD PACK   /   INSTALLED":"HD PACK   /   EMPTY",330,479,21,pack?ice:MUTED);
+   }
+   String[] items=list();
+   for(int i=0;i<items.length;i++){
+    int y=80+i*85;boolean hit=i==index;
+    box(c,662,y,540,70,hit?0xf3113974:0xea060f28);edge(c,662,y,540,70,hit?ice:line);
+    box(c,662,y,6,70,hit?GOLD:line);box(c,1170,y+67,32,3,hit?WHITE:blue);
+    if(hit)plate(c,GOLD,688,y+24,705,y+35,688,y+46);
+    tag(c,items[i],730,y+46,29,hit?WHITE:MUTED);
+    if(page==3&&i<3&&art[i]!=null)tag(c,"SET",1124,y+42,17,ice);
+   }
+   box(c,48,610,1184,1,line);
+   String msg=note.isEmpty()?page==3?hints[index]:"D-pad   Navigate           A   Select           B   Back":note;
+   p.setTextSize(20);int n=p.breakText(msg,true,1160,null);
+   tag(c,msg.substring(0,n),60,650,20,note.isEmpty()?ice:GOLD);
+   if(n<msg.length())tag(c,msg.substring(n,Math.min(msg.length(),n+p.breakText(msg.substring(n),true,1160,null))),60,680,20,GOLD);
   }
   public boolean onTouchEvent(MotionEvent e){
    if(busy||scale<=0||e.getActionMasked()!=MotionEvent.ACTION_UP)return true;
    float x=(e.getX()-left)/scale,y=(e.getY()-top)/scale;
-   if(edit){
-    if(y>=638){capture=-1;edit=false;invalidate();}
-    else controlTouch((x-160)/1.2f,y/1.2f);
-   }else if(x>=640&&x<=1214){
-    if(y>=194&&y<=284)choose(0);
-    else if(y>=300&&y<436&&(y-300)%76<=60&&(x<=920||x>=934))choose(1+(int)((y-300)/76)*2+(x>=934?1:0));
-    else if(y>=452&&y<=512)choose(5);
+   if(page==0)change(1);
+   else if(page==4){
+    if(y>=638)back();else controlTouch((x-160)/1.2f,y/1.2f);
+   }else if(x>=662&&x<=1202&&y>=80&&(y-80)%85<=70){
+    int i=(int)((y-80)/85);if(i<list().length)choose(i);
    }
    return true;
   }
