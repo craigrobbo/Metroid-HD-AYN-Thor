@@ -1,0 +1,42 @@
+# Private keys and local settings
+*.jks
+*.keystore
+*.p12
+*.pem
+*.key
+.env*
+local.properties
+.idea/
+.vscode/
+.DS_Store
+
+# User content and save data
+*.nes
+!app/assets/Probe.nes
+*.ips
+*.bps
+*.sav
+*.bin
+*.ogg
+*.zip
+/HdPacks/
+
+# Toolchains and build outputs
+/android-*/
+/ecj.jar
+/classes/
+/build/
+/tests/
+/standard/
+/mixedcase/
+/probe/
+/log
+*.o
+*.so
+*.pch
+*.idsig
+*.apk
+!releases/AtlasDual-0.4.apk
+MesenCE-master/Libretro/obj/
+MesenCE-master/Libretro/libs/
+__pycache__/
