@@ -12,6 +12,73 @@
 #include "Utilities/FolderUtilities.h"
 #include "Utilities/PNGHelper.h"
 
+#ifdef LIBRETRO
+#include "ThorWide.h"
+#include "NES/NesMemoryManager.h"
+#include "NES/BaseNesPpu.h"
+namespace ThorWide {
+// Both the libretro video filter and its consumer run on the emulation thread.
+// The caller owns the 684x480 side buffer, which is valid only within retro_run.
+struct Session {
+ Corridor map;
+ bool checked=false;
+ uint32_t* output=nullptr;
+ int* status=nullptr;
+ int camera=0,pattern=0;
+ bool locate(NesConsole* nes,HdScreenInfo* frame){
+  auto* mem=nes->GetMemoryManager();
+  auto* mapper=nes->GetMapper();
+  if(!output||!status||!mem||!mapper||!nes->GetPpu())return false;
+  *status=1;
+  if(!checked){
+   checked=true;
+   if(mapper->GetChrRomSize()==0x20000)map.load(mapper->GetPrgChrCopy());
+  }
+  if(!map.ok)return false;
+  *status=2;
+  int mx=mem->DebugRead(0x50),my=mem->DebugRead(0x4f);
+  int area=mem->DebugRead(0x74),dir=mem->DebugRead(0x49);
+  if(mem->DebugRead(0x1d)!=0||mem->DebugRead(0x1e)!=3||
+     (area!=0&&area!=0x10)||my!=14||mx<2||mx>5||dir>3)return false;
+  *status=3;
+  // Match the displayed frame, not next frame's CPU scroll. Check both
+  // pattern tables and the two possible room origins when changing direction.
+  const auto& line=frame->ScreenTiles[120*256];
+  int sx=(line.TmpVideoRamAddr&31)*8+line.XScroll;
+  int preferred=(mx-2)*256+sx-((sx&&dir==3)?256:0);
+  int best=0;
+  for(int table:{0,0x1000}){
+   int ids[256];
+   for(int k=0;k<256;k++)ids[k]=mapper->GetPpuAbsoluteAddress(table+k*16).Address/16;
+   for(int origin:{preferred,(mx-2)*256+sx,(mx-3)*256+sx}){
+    if(origin<0||origin>768)continue;
+    int score=0,tested=0;
+    for(int y=8;y<240;y+=8)for(int x=12;x<248;x+=16){
+     int wx=origin+x;
+     auto& t=frame->ScreenTiles[y*256+x].Tile;
+     int expected=map.at(wx)->tiles[(y/8)*32+(wx%256)/8];
+     if(t.TileIndex<0||expected==255)continue;
+     tested++;
+     if(t.TileIndex==ids[expected]&&t.OffsetX==(wx&7)&&t.OffsetY==0)score++;
+    }
+    if(tested>=24&&score*4>=tested*3&&score>best){
+     camera=origin;pattern=table;best=score;
+    }
+   }
+  }
+  if(!best)return false;
+  *status=4;return true;
+ }
+};
+static thread_local Session session;
+}
+extern "C" __attribute__((visibility("default"))) void retro_thor_wide(uint32_t* buffer,int* status,bool reset){
+ auto& w=ThorWide::session;
+ if(reset)w.checked=w.map.ok=false;
+ w.output=buffer;w.status=status;
+}
+#endif
+
 namespace {
 // Keep rule order. Filter only tests whose values Mesen already caches for
 // the entire frame. Position, nearby-tile and sprite tests still run per pixel.
@@ -625,6 +692,73 @@ void HdNesPack<scale>::Process(HdScreenInfo* hdScreenInfo, uint32_t* outputBuffe
 
 		ProcessGrayscaleAndEmphasis(hdScreenInfo->ScreenTiles[i * 256], outputBuffer + lineStartIndex, screenWidth);
 	}
+#ifdef LIBRETRO
+  if constexpr(scale==2){
+   auto& w=ThorWide::session;
+   if(w.output&&!overscan.Left&&!overscan.Right&&!overscan.Top&&!overscan.Bottom&&w.locate(_console,hdScreenInfo)){
+    // Only the two new margins are rendered. No synthetic objects, side
+    // effects on the cartridge, or writes into Mesen's native screen array.
+    auto* mapper=_console->GetMapper();
+    auto* ppu=_console->GetPpu();
+    uint32_t palettes[4]={};
+    for(int k=0;k<4;k++){
+     palettes[k]=uint32_t(ppu->ReadPaletteRam(0))<<24;
+     for(int i=1;i<=3;i++)palettes[k]|=uint32_t(ppu->ReadPaletteRam(k*4+i))<<(8*(3-i));
+    }
+    for(int y=0;y<240;y++){
+     OnLineStart(hdScreenInfo->ScreenTiles[y<<8],y);
+     for(int side=0;side<2;side++){
+      int start=side?256:-ThorWide::side;
+      HdPpuTileInfo tile{};
+      HdPackTileInfo* replacement=nullptr;
+      int low=0,high=0,pal=0;
+      for(int x=start;x<start+ThorWide::side;x++){
+       int wx=w.camera+x;
+       auto room=w.map.at(wx);
+       if(!room)continue;
+       auto dst=w.output+y*2*ThorWide::width+(x+ThorWide::side)*2;
+       if(x==start||!(wx&7)||wx==0){
+        int col=(wx&255)/8,row=y/8;
+        int addr=w.pattern+16*room->tiles[row*32+col];
+        pal=room->palette(col,row);
+        tile.TileIndex=mapper->GetPpuAbsoluteAddress(addr).Address/16;
+        tile.PaletteColors=palettes[pal];
+        tile.PpuBackgroundColor=palettes[pal]>>24;
+        tile.OffsetY=y&7;tile.OffsetX=wx&7;
+        low=mapper->DebugReadVram(addr+tile.OffsetY);
+        high=mapper->DebugReadVram(addr+tile.OffsetY+8);
+        // Keep condition lookups inside the native raster. The pack's
+        // static terrain rules use the same palette and frame conditions.
+        replacement=GetMatchingTile(side?248:8,y,&tile);
+       }
+       tile.OffsetX=wx&7;
+       DrawColor(_palette[tile.PpuBackgroundColor],dst,ThorWide::width);
+       // Extend the scrolling scenery only, never stretch HUD overlays.
+       for(int i=0;i<_activeBgCount[0];i++){
+        auto& cfg=_bgConfig[i];
+        auto& bg=_hdData->BackgroundsByPriority[cfg.BgPriority][cfg.BackgroundIndex];
+        if(!bg.Data||bg.Data->Width<=512||cfg.BgMaxX<0)continue;
+        int bx=x+cfg.BgScrollX;
+        if(bx<0)bx+=256;
+        int by=y+cfg.BgScrollY;
+        if(bx<0||by<0)continue;
+        if(bg.BlendMode==HdPackBlendMode::Alpha)DrawCustomBackground<HdPackBlendMode::Alpha>(bg,dst,bx,by,ThorWide::width);
+        else if(bg.BlendMode==HdPackBlendMode::Add)DrawCustomBackground<HdPackBlendMode::Add>(bg,dst,bx,by,ThorWide::width);
+        else DrawCustomBackground<HdPackBlendMode::Subtract>(bg,dst,bx,by,ThorWide::width);
+       }
+       if(replacement)DrawTile(tile,*replacement,dst,ThorWide::width);
+       else{
+        int shift=7-tile.OffsetX;
+        int value=((low>>shift)&1)|(((high>>shift)&1)<<1);
+        if(value)DrawColor(_palette[(palettes[pal]>>(8*(3-value)))&63],dst,ThorWide::width);
+       }
+      }
+     }
+    }
+   }
+  }
+#endif
+
 }
 
 template<uint32_t scale>

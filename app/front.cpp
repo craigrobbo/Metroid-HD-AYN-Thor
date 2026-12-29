@@ -39,12 +39,45 @@ static size_t batch(const int16_t *p,size_t n){
  return n;
 }
 static void sound(int16_t l,int16_t r){samples.push_back(l);samples.push_back(r);}
+extern "C" void retro_thor_wide(uint32_t*,int*,bool);
+static std::vector<uint32_t> expanded;
+static int wideStatus;
+static bool wideRequested;
+static void advance(bool request){
+ wideRequested=request;
+ wideStatus=0;
+ if(request){
+  expanded.resize(684*480);
+  for(int y=0;y<480;y++){
+   auto* row=expanded.data()+y*684;
+   std::fill_n(row,86,0xff000000u);
+   std::fill_n(row+598,86,0xff000000u);
+  }
+ }
+ retro_thor_wide(request?expanded.data():nullptr,&wideStatus,false);
+ retro_run();
+ retro_thor_wide(nullptr,nullptr,false);
+}
 static unsigned lastPixel;
 #ifndef __ANDROID__
+static unsigned wideFrames;
 static bool marker;
 #endif
 static void video(const void *pixels,unsigned width,unsigned height,size_t pitch){
  if(!pixels||!width||!height||pitch<width*4)return;
+ if(wideRequested&&width==512&&height==480){
+  for(unsigned y=0;y<height;y++)memcpy(expanded.data()+y*684+86,(const char*)pixels+pitch*y,512*4);
+#ifndef __ANDROID__
+  if(wideStatus==4){
+   ++wideFrames;
+   if(wideFrames==30&&getenv("WIDE_DUMP")){
+    FILE* out=fopen(getenv("WIDE_DUMP"),"wb");
+    if(out){fwrite(expanded.data(),4,expanded.size(),out);fclose(out);}
+   }
+  }
+#endif
+  pixels=expanded.data();width=684;pitch=684*4;
+ }
  lastPixel=((const unsigned*)((const char*)pixels+pitch*(height/2)))[width/2];
 #ifdef __ANDROID__
  if(!win)return;
@@ -84,6 +117,7 @@ static void battery(bool save){
  else{std::vector<unsigned char> buf(n);if(fread(buf.data(),1,n,f)==n)memcpy(ram,buf.data(),n);fclose(f);}
 }
 static int start(const char* folder){
+ retro_thor_wide(nullptr,nullptr,true);wideRequested=false;
  root=folder;path=root+"/Game.nes"; w=h=buttons=0;
  retro_set_environment(env);retro_set_video_refresh(video);
  retro_set_audio_sample(sound);retro_set_audio_sample_batch(batch);
@@ -129,18 +163,18 @@ extern "C" JNIEXPORT void JNICALL Java_uk_thor_atlas_Main_surface(JNIEnv*e,jclas
  if(win)ANativeWindow_release(win);
  win=s?ANativeWindow_fromSurface(e,s):nullptr;w=h=0;
 }
-extern "C" JNIEXPORT jint JNICALL Java_uk_thor_atlas_Main_frame(JNIEnv*e,jclass,jint keys,jshortArray audio,jintArray stats){
- samples.clear();buttons=keys;retro_run();
+extern "C" JNIEXPORT jint JNICALL Java_uk_thor_atlas_Main_frame(JNIEnv*e,jclass,jint keys,jshortArray audio,jintArray stats,jboolean wide){
+ samples.clear();buttons=keys;advance(wide);
  int n=std::min((int)samples.size(),e->GetArrayLength(audio));
  if(n)e->SetShortArrayRegion(audio,0,n,samples.data());
  if(stats){
   auto r=(unsigned char*)retro_get_memory_data(RETRO_MEMORY_SYSTEM_RAM);
   if(r&&retro_get_memory_size(RETRO_MEMORY_SYSTEM_RAM)>=2048){
-   jint v[135]={r[0x1d],r[0x1e],r[0x50],r[0x4f],r[0x106],r[0x107],(int)retro_thor_stats(),(int)w,(int)h};
+   jint v[136]={r[0x1d],r[0x1e],r[0x50],r[0x4f],r[0x106],r[0x107],(int)retro_thor_stats(),(int)w,(int)h};
    retro_thor_history(v+9);
    v[130]=r[0x74];v[131]=r[0x99];v[132]=r[0x10a];v[133]=r[0x10b];
    int status[6]={};retro_thor_hd(status);v[134]=status[5];
-   e->SetIntArrayRegion(stats,0,135,v);
+   v[135]=wideStatus;e->SetIntArrayRegion(stats,0,136,v);
   }
  }
  return n;
@@ -150,7 +184,7 @@ extern "C" JNIEXPORT void JNICALL Java_uk_thor_atlas_Main_closeCore(JNIEnv*,jcla
 #else
 int testRun(int argc,char**argv){
  if(argc!=3)return 2;
- marker=false;int rate=start(argv[1]);if(!rate)return 3;
+ wideFrames=0;marker=false;int rate=start(argv[1]);if(!rate)return 3;
  int status[6]={};auto msg=retro_thor_hd(status);
  printf("HD scale %d images %d tile definitions %d paths fixed %d patch %d error %s\n",status[0],status[1],status[2],status[3],status[4],msg);fflush(stdout);
  if(getenv("PARSE_ONLY")){stop();return status[0]==2?0:5;}
@@ -158,11 +192,17 @@ int testRun(int argc,char**argv){
  int count=0;unsigned first=0;bool changed=false;
  for(int f=0;f<125;f++){
   if(getenv("FULL_TEST")&&f%10==0){printf("frame %d\n",f);fflush(stdout);}
-  samples.clear();buttons=f>=60?256:0;retro_run();count+=samples.size();
+  samples.clear();buttons=f>=60?256:0;advance(getenv("WIDE_TEST")!=nullptr);count+=samples.size();
   if(f==40)first=lastPixel;
   if(f>40&&first!=lastPixel)changed=true;
  }
  auto r=(unsigned char*)retro_get_memory_data(RETRO_MEMORY_SYSTEM_RAM);
+ if(getenv("WIDE_DUMP")){
+  retro_thor_hd(status);
+  printf("Corridor test %ux%u, status %d, matched frames %u, HD %d, samples %d\n",w,h,wideStatus,wideFrames,status[5],count);
+  bool ok=wideFrames>=120&&w==684&&h==480&&status[5]&&count>0;
+  stop();return ok?0:4;
+ }
  bool ram=r&&r[0x50]==14&&r[0x4f]==12;
  bool pad=r&&r[0x51]==1;
  int q[121]={};retro_thor_history(q);
@@ -173,6 +213,10 @@ int testRun(int argc,char**argv){
  printf("video %ux%u pixel %08x changed %d audio %d samples %d RAM %d pad %d save %d restore %d stats %x\n",w,h,lastPixel,changed,rate,count,ram,pad,saved,loaded,retro_thor_stats());
  retro_thor_hd(status);printf("HD draw %d, marker pixel %d\n",status[5],marker);
  bool ok=(!getenv("EXPECT_HD")||(marker&&status[5]&&status[3]&&status[4]==1))&&hist&&w==unsigned(atoi(argv[2]))&&count&&ram&&pad&&saved&&loaded&&(changed||marker);
+ if(getenv("WIDE_TEST")){
+  printf("Wide status %d, matched frames %u\n",wideStatus,wideFrames);
+  ok=ok&&wideFrames==0;
+ }
  stop();return ok?0:4;
 }
 int main(int argc,char**argv){int r=testRun(argc,argv);return r?r:testRun(argc,argv);}

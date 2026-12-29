@@ -2,6 +2,18 @@
 
 Dual-screen Android NES frontend for AYN Thor. Previously named Atlas Dual.
 
+## 0.9 • Experimental widescreen
+
+[Install Metroid HDS 0.9](releases/Metroid-HDS-0.9.apk?raw=true) over 0.8. Both builds use the same signing certificate. Keep your existing HD 2.0 pack.
+
+On the lower screen open **System** and tap **4:3 / Original**. Look for **16:9 / Brinstar active** in the opening horizontal corridor. Tap the same control again to restore 4:3. The setting persists.
+
+The renderer adds 86 HD pixels on each side of the original 512 × 480 frame in four supported rooms. It checks the scene against the live tile data before extending the view. Unsupported scenes stay centred. At corridor boundaries a side may stay black. Scenery can show seams or stale breakable blocks. Enemies, pickups, projectiles and interactions remain within the original game rules.
+
+After the desktop build and `bash check.sh`, run `bash widescreen-test.sh /path/to/MetroidHD.zip` with the inner V2.0 ZIP. This checks fallback, scrolling and both margins with a diagnostic program and a controlled backdrop. The diagnostic does not run the retail game. Android gameplay remains unverified.
+
+APK SHA-256 `91444766efd90ef201633b244640cc6cba12b48a0898bc7d8773fdb3d082b825`
+
 ## 0.8 • Exploration HUD
 
 [Install Metroid HDS 0.8](releases/Metroid-HDS-0.8.apk?raw=true) as an update. The signing certificate matches 0.7.
