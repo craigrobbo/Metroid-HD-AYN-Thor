@@ -1,0 +1,79 @@
+"""Compile matching HD 2.0 tile references into a private game texture cache."""
+import sys,zipfile,re,struct,io
+from pathlib import Path
+from PIL import Image
+if len(sys.argv)<2: sys.exit(0)
+z=zipfile.ZipFile(sys.argv[1])
+if 'OpenMeMetroidHD/MetroidHD.zip' in z.namelist():
+ z=zipfile.ZipFile(io.BytesIO(z.read('OpenMeMetroidHD/MetroidHD.zip')))
+names={x.lower():x for x in z.namelist()}
+lines=z.read('hires.txt').decode('utf-8-sig').splitlines()
+images=[l[5:].lower() for l in lines if l.startswith('<img>')]
+if images[1]!='brinstarenvironmenttiles.png' or images[2]!='samuspower.png':raise ValueError('Expected HD 2.0 sheets')
+def read(n):
+ return Image.open(z.open(names[n])).convert('RGBA')
+times={}
+for l in lines:
+ if l.startswith('<condition>') and ',frameRange,' in l:
+  f=l[11:].split(',')
+  if len(f)>=4 and f[2].isdigit() and f[3].isdigit():times[f[0]]=(int(f[2]),int(f[3]))
+chosen={}
+env={1,44,45,46,47,48,49}
+actors={2,3,11,25,26,27,28,29,30,31,32,43,61,62}
+for line in lines:
+ if '<tile>' not in line:continue
+ cond,s=line.split('<tile>',1)
+ if not s.split(',')[0].isdigit():continue
+ img,idx,pal,x,y,*_=s.split(',')
+ sheet=int(img)
+ if sheet not in env|actors or len(idx)>3:continue
+ bank,t=divmod(int(idx,16),256)
+ if bank==0:continue
+ if sheet in env and bank not in (4,10,16,19,22,28):continue
+ if sheet in actors and bank not in (2,3,8,9,14,15,20,21,26,27):continue
+ if sheet in (2,26,27,28,29,30,31,32,25):bank=255
+ if sheet==3 and bank==3:bank=2
+ if sheet in (11,43,61,62):bank={11:8,43:14,61:20,62:26}[sheet]
+ if sheet in (44,):bank=16
+ tokens=cond.strip('[]').split('&') if cond else []
+ if any(v in cond for v in ('Dummy','AfterDamage','Glitch','DoorTransition','Appearing','PreJump','GamePaused','SamusDead','SamusDying','SamusDeath','JumpingShoot')):continue
+ mask=val=phase=period=start=penalty=0
+ for token in tokens:
+  if token.lstrip('!') in ('hmirror','vmirror'):
+   bit=1 if 'hmirror' in token else 2
+   mask|=bit
+   if not token.startswith('!'):val|=bit
+  elif token.startswith('SamusVerticalPhase'):phase=int(token[-1])
+  elif token in times:period,start=times[token]
+  elif token not in ['!SamusObtainingItem','!SamusInsideADoor']:penalty+=1
+ if sheet in env and penalty>1:continue
+ for flip in range(4 if sheet in actors else 1):
+  if flip&mask!=val:continue
+  for v in ([phase] if phase else [1,2,3] if bank==255 and sheet!=25 else [0]):
+   key=bank,t,int(pal,16),flip,v
+   priority=penalty*20+(2-mask.bit_count())+(0 if phase else 1)
+   if key not in chosen or priority<chosen[key][0]:chosen[key]=priority,{}
+   if priority==chosen[key][0]:chosen[key][1].setdefault((period,start),(sheet,int(x),int(y)))
+assets=Path('assets');assets.mkdir(exist_ok=True)
+with (assets/'textures.bin').open('wb') as fp:
+ fp.write(b'HDS1')
+ entries=[]
+ for key,(_,frames) in chosen.items():
+  period=next(iter(frames))[0]
+  for (p,start),tile in sorted(frames.items()):
+   if p==period:entries.append((*key,p,start,tile))
+ tiles=sorted(set(e[-1] for e in entries));ids={v:i for i,v in enumerate(tiles)}
+ print(len(entries),'bindings',len(tiles),'tiles')
+ fp.write(struct.pack('<II',len(entries),len(tiles)))
+ for b,t,p,f,v,per,st,tile in entries:fp.write(struct.pack('<BBBBIHHI',b,t,f,v,p,per,st,ids[tile]))
+ last=-1
+ for i,x,y in tiles:
+  if i!=last:
+   im=read(images[i]);rgba=im.tobytes();last=i
+  assert x>=0 and y>=0 and x+16<=im.width and y+16<=im.height,(i,x,y)
+  for j in range(16):
+   a=4*((y+j)*im.width+x)
+   fp.write(rgba[a:a+64])
+ for n in ['brinstar-blue','norfair1','kraid','tourian','ridley1','brinstar-gold']:
+  im=read(n+'.png');assert im.size==(1536,1440)
+  fp.write(im.tobytes())

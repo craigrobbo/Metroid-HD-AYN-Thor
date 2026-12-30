@@ -158,3 +158,7 @@ GPL version 3. See MesenCE-master/LICENSE and the notices in individual source f
 
 Map layout reference https://github.com/khansen/metroid-editor/blob/master/metmap.cpp
 US RAM labels https://arcarc.xmission.com/Web%20Archives/6502disassembly.com/nes-metroid/Metroid_USA.html
+
+## Experimental ARM64 recomp
+
+See [the private build guide](recomp/README.md) for HDS Recomp 2.0 alpha 1. The 0.11 app remains separate.

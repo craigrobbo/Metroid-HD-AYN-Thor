@@ -1,0 +1,175 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <stdint.h>
+#include <string.h>
+#include <unistd.h>
+#include "cyc_core.h"
+#include "hd.h"
+#include "cyc_run.h"
+#include "cyc_render.h"
+#include "cyc_hooks.h"
+#include "cyc_state.h"
+#include "cyc_ring.h"
+#include "cyc_video.h"
+#include "cyc_recomp.h"
+#include "mod_runtime.h"
+#include "metroid_ws.h"
+#include "cycle_bridge.h"
+#include "recomp_persistence/atomic_file.h"
+const NESModHdPack *nes_mod_hd_pack(void){return NULL;}
+int nes_mod_option_value(const char*a,const char*b,const char*c,char*d,uint32_t n){if(n)d[0]=0;return 0;}
+int recomp_atomic_file_store(const char*path,const void*data,size_t len){
+ char tmp[1024];
+ if(snprintf(tmp,sizeof(tmp),"%s.tmp",path)>=sizeof(tmp))return 0;
+ FILE *fp=fopen(tmp,"wb");if(!fp)return 0;
+ int ok=fwrite(data,1,len,fp)==len && fflush(fp)==0 && fsync(fileno(fp))==0;
+ if(fclose(fp)||!ok||rename(tmp,path)){unlink(tmp);return 0;}return 1;
+}
+
+static int boot(const char*path){
+ FILE*fp=fopen(path,"rb");if(!fp)return 0;
+ size_t len=131088;uint8_t*d=malloc(len);if(!d){fclose(fp);return 0;}
+ int valid=fread(d,1,len,fp)==len && fgetc(fp)==EOF && cyc_load_ines(d,len);
+ fclose(fp);free(d);
+ if(!valid||cyc_prg_hash()!=cyc_native_prg_hash)return 0;
+ cyc_set_region(CYC_REGION_NTSC);
+ cyc_power_on(0);cyc_run_power_on();
+ if(!cyc_audio_enable(48000))return 0;
+ if(!cyc_hooks_validate())return 0;
+ met_cycle_init();metroid_ws_init();
+ metroid_ws_enable(NES_ASPECT_16_9,MET_WS_HUD_EDGES);
+ met_actors_configure(1,1,1);
+
+ return 1;
+}
+static const uint32_t *step(uint8_t key,int *w,int *h){
+ cyc_video_apply_pending();
+ cyc_set_controller(0,key);
+
+ cyc_run_frame();
+ cyc_presentation_sync();metroid_ws_post_nmi(cyc_ring_frame);
+ cyc_render_frame_done();
+ hd_ready=0;
+ return cyc_render_present(w,h);
+}
+#ifndef __ANDROID__
+#include <assert.h>
+int main(){
+ hd_load("assets/textures.bin");
+ for(int run=0;run<2;run++){
+  assert(boot("user.nes"));
+  int16_t pcm[4096];int w,h,playing=0,signal=0;size_t total=0;
+  char err[256]={0};uint64_t native=cyc_run_native_cycles;
+  for(int i=0;i<1320;i++){
+   uint8_t pad=i<420?(i%90<4?16:0):(i<680?0:i<870?2:1);
+   if(i>690&&i%80<20)pad|=128;
+   if(i>900&&i%14<4)pad|=64;
+   hd_on=(i<800||i>=860);
+   const uint32_t *view=step(pad,&w,&h);assert(view&&w==426&&h==240);
+   if(!hd_on)assert(!hd_ready);
+   if(i==795||i==900)assert(hd_ready);
+   size_t n=cyc_audio_read(pcm,4096);total+=n;
+   for(size_t j=0;j<n;j++)if(pcm[j])signal=1;
+   const uint8_t*r=cyc_cpu_ram();
+   if(!r[29]&&r[30]==3)playing++;
+   if(i==660||i==795||i==1200){
+    char name[80];snprintf(name,sizeof name,"frame%d.raw",i);
+    FILE*f=fopen(name,"wb");fwrite(view,4,w*h,f);fclose(f);
+    if(hd_ready){snprintf(name,sizeof name,"hd%d.raw",i);f=fopen(name,"wb");fwrite(hd_pixels,1,sizeof hd_pixels,f);fclose(f);}
+   }
+   if(i==900)assert(met_render_stats()->frames_wide>500);
+   if(i==900&&!cyc_state_save_file("probe.state",err,sizeof err)){fprintf(stderr,"save %s\n",err);return 4;}
+   if(i==1190&&!cyc_state_load_file("probe.state",err,sizeof err)){fprintf(stderr,"load %s\n",err);return 5;}
+   if(!(i%120)){
+    unsigned resident,extra,sprites,updates;met_actors_stats(&resident,&extra,&sprites,&updates);
+    printf("%d: %dx%d mode %d %d pos %d %d pcm %zu wide %d actors %u + %u sprites %u\n",i,w,h,r[29],r[30],r[80],r[79],n,met_render_stats()->frames_wide,resident,extra,sprites);
+   }
+  }
+  printf("native %llu audio %zu signal %d playing %d\n",(unsigned long long)(cyc_run_native_cycles-native),total,signal,playing);
+  assert(signal&&total>950000&&playing>200&&met_render_stats()->frames_wide>100);
+  metroid_ws_disable();
+ }
+ return 0;
+}
+#endif
+#ifdef __ANDROID__
+#include <jni.h>
+#include <android/native_window_jni.h>
+static ANativeWindow *window;
+static int width,height;
+static char slotpath[1024];
+#define API(name) Java_uk_thor_atlas_Main_##name
+JNIEXPORT jint JNICALL API(openCore)(JNIEnv* env,jclass cls,jstring root,jstring profile){
+ const char*dir=(*env)->GetStringUTFChars(env,root,NULL);
+ if(!dir)return 0;
+ char path[1024];
+ snprintf(path,sizeof path,"%s/Game.nes",dir);
+ snprintf(slotpath,sizeof slotpath,"%s/recomp-usa.state",dir);
+ char texturepath[1024];
+ snprintf(texturepath,sizeof texturepath,"%s/textures-v1.bin",dir);
+ hd_load(texturepath);
+ (*env)->ReleaseStringUTFChars(env,root,dir);
+ return boot(path)?48000:0;
+}
+JNIEXPORT void JNICALL API(surface)(JNIEnv* env,jclass cls,jobject s){
+ if(window)ANativeWindow_release(window);
+ window=s?ANativeWindow_fromSurface(env,s):NULL;
+ width=height=0;
+}
+JNIEXPORT jboolean JNICALL API(slot)(JNIEnv* env,jclass cls,jboolean load){
+ char err[256];
+ return load?cyc_state_load_file(slotpath,err,sizeof err):cyc_state_save_file(slotpath,err,sizeof err);
+}
+JNIEXPORT void JNICALL API(closeCore)(JNIEnv* env,jclass cls){
+ metroid_ws_disable();
+}
+static void present(const uint32_t *pixels,int w,int h){
+ if(!pixels||!window||w<=0||h<=0)return;
+ if(w!=width||h!=height){
+  if(ANativeWindow_setBuffersGeometry(window,w,h,WINDOW_FORMAT_RGBX_8888))return;
+  width=w;height=h;
+ }
+ ANativeWindow_Buffer buf;
+ if(ANativeWindow_lock(window,&buf,NULL))return;
+ if(buf.width>=w&&buf.height>=h&&buf.stride>=w&&(buf.format==WINDOW_FORMAT_RGBX_8888||buf.format==WINDOW_FORMAT_RGBA_8888)){
+  for(int y=0;y<h;y++){
+   uint32_t *row=(uint32_t*)buf.bits+y*buf.stride;
+   for(int x=0;x<w;x++){
+    uint32_t c=pixels[y*w+x];
+    row[x]=0xff000000|((c&255)<<16)|(c&0xff00)|((c>>16)&255);
+   }
+  }
+ }
+ ANativeWindow_unlockAndPost(window);
+}
+JNIEXPORT jint JNICALL API(frame)(JNIEnv* env,jclass cls,jint keys,jshortArray audio,jintArray stats,jboolean wide){
+ int w=0,h=0;
+ uint8_t pad=((keys&256)>>1)|((keys&1)<<6)|((keys&4)<<3)|((keys&8)<<1)|
+             ((keys&16)>>1)|((keys&32)>>3)|((keys&64)>>5)|((keys&128)>>7);
+ hd_on=wide;
+ const uint32_t *pixels=step(pad,&w,&h);
+ if(hd_ready){pixels=hd_pixels;w=852;h=480;}
+ present(pixels,w,h);
+ static int16_t samples[8192];
+ size_t n=cyc_audio_read(samples,4096);
+ if(n*2>(*env)->GetArrayLength(env,audio))return 0;
+ for(size_t i=n;i>0;i--)samples[2*i-1]=samples[2*i-2]=samples[i-1];
+ (*env)->SetShortArrayRegion(env,audio,0,n*2,samples);
+ if(stats&&(*env)->GetArrayLength(env,stats)>=137){
+  const uint8_t*r=cyc_cpu_ram();
+  jint v[137]={r[29],r[30],r[80],r[79],r[262],r[263],0,w,h};
+  size_t size=0;const uint8_t*s=cyc_cart_ram(&size);
+  if(s&&size>=0x900){
+   memcpy(&v[6],s+0x877,4);v[9]=s[0x87b];v[10]=s[0x87c];
+   int bytes=s[0x886];
+   if(bytes<=118&&!(bytes&1)){
+    v[11]=bytes;for(int i=0;i<bytes;i++)v[12+i]=s[0x887+i];
+   }
+  }
+  v[130]=r[0x74];v[131]=r[0x99];v[132]=r[0x10a];v[133]=r[0x10b];
+  v[136]=met_render_stats()->frames_wide;
+  (*env)->SetIntArrayRegion(env,stats,0,137,v);
+ }
+ return n*2;
+}
+#endif

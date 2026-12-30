@@ -1,0 +1,115 @@
+#include "hd.h"
+#include "cyc_presentation.h"
+#include "cyc_ring.h"
+#include <fcntl.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#include <string.h>
+#include <stdlib.h>
+typedef struct {uint8_t bank,tile,flip,phase;uint32_t pal;uint16_t period,start;uint32_t id;} Entry;
+static const Entry *table;
+static const uint32_t *tiles,*wall;
+static int first[256],next[65536];
+static int area,sx,sy;
+static const uint32_t* lookup[2][4][4][256];
+static const uint32_t empty;
+int hd_on,hd_ready;
+uint32_t hd_pixels[852*480];
+#define PANEL (1536*1440)
+void hd_load(const char *path){
+ if(table)return;
+ int f=open(path,O_RDONLY);struct stat st;
+ if(f<0)return;
+ if(fstat(f,&st)||st.st_size<12||st.st_size>128*1024*1024){close(f);return;}
+ const uint32_t *p=mmap(NULL,st.st_size,PROT_READ,MAP_PRIVATE,f,0);close(f);
+ if(p==MAP_FAILED)return;
+ unsigned count=p[1],images=p[2];
+ if(memcmp(p,"HDS1",4)||count>65535||images>60000||12+count*sizeof(Entry)+images*1024+6*PANEL*4!=st.st_size){
+  munmap((void*)p,st.st_size);return;
+ }
+ table=(const Entry*)(p+3);tiles=(const uint32_t*)(table+count);
+ wall=tiles+images*256;
+ memset(first,255,sizeof first);
+ for(int i=(int)count-1;i>=0;i--){
+  if(table[i].id>=images)continue;
+  unsigned t=table[i].tile;next[i]=first[t];first[t]=i;
+ }
+ hd_on=1;
+}
+static uint32_t color(uint32_t c){return (c&0xff00ff00)|((c>>16)&255)|((c&255)<<16);}
+static const uint32_t *find_tile(int sp,int pal,int t,int flip){
+ const uint32_t **ptr=&lookup[sp][pal][flip][t];
+ if(*ptr)return *ptr==&empty?NULL:*ptr;
+ int i=pal*4+sp*16;
+ uint32_t key=(sp?0xff000000u:((uint32_t)g_ppu_pal[0]<<24))|
+   (g_ppu_pal[i+1]<<16)|(g_ppu_pal[i+2]<<8)|g_ppu_pal[i+3];
+ int bank=area*6+(sp?2:4);
+ int phase=g_ram[0x308]>=0xfc?1:g_ram[0x308]?3:2;
+ int winner=-1,score=-1;
+ for(int j=first[t];j>=0;j=next[j]){
+  const Entry *e=table+j;
+  if(e->pal!=key||e->flip!=flip||(e->bank!=bank&&!(sp&&e->bank==255)))continue;
+  if(e->phase&&e->phase!=phase)continue;
+  int v=e->period&&e->start>cyc_ring_frame%e->period?0:e->start+1;
+  if(v>score){score=v;winner=j;}
+ }
+ *ptr=winner>=0?tiles+256*table[winner].id:&empty;
+ return winner<0?NULL:*ptr;
+}
+static inline uint32_t blend(uint32_t bg,uint32_t fg){
+ unsigned a=fg>>24;
+ if(a==255)return color(fg);
+ if(!a)return bg;
+ uint32_t rgb=color(fg);
+ return 0xff000000u|((((rgb&0xff00ff)*a+(bg&0xff00ff)*(256-a))>>8)&0xff00ff)|
+    ((((rgb&0xff00)*a+(bg&0xff00)*(256-a))>>8)&0xff00);
+}
+static inline void put(uint32_t*d,const uint32_t *art,int u,int v,uint32_t fallback){
+ if(!art){d[0]=d[1]=d[852]=d[853]=fallback;return;}
+ const uint32_t *s=art+(v&15)*16+(u&15);
+ d[0]=blend(d[0],s[0]);d[1]=blend(d[1],s[1]);
+ d[852]=blend(d[852],s[16]);d[853]=blend(d[853],s[17]);
+}
+void hd_begin(int ox,int oy,int width){
+ area=g_ram[0x74]&15;
+ if(!hd_on||!table||width!=426||area>4)return;
+ hd_ready=1;
+ memset(lookup,0,sizeof lookup);
+ int panel=area==0&&g_ram[0x50]>=8?5:area;
+ sx=((ox-85)%768+768)%768;sy=(oy%720+720)%720;
+ const uint32_t *src=wall+PANEL*panel;
+ for(int y=0;y<480;y++){
+  const uint32_t *row=src+(sy+y)*1536;int x=sx;
+  for(int i=0;i<852;i++){
+   hd_pixels[y*852+i]=color(row[x++]);
+   if(x==1536)x=768;
+  }
+ }
+}
+void hd_background(int x,int y,int n,int fine,int row,int t,int pal,uint8_t lo,uint8_t hi,const uint32_t *colors){
+ if(!hd_ready||t==255)return;
+ const uint32_t *art=find_tile(0,pal,t,0);
+ for(int i=0;i<n;i++){
+  int shift=7-fine-i,v=((lo>>shift)&1)|(((hi>>shift)&1)<<1);
+  if(art||v)put(hd_pixels+2*(y*852+x+i),art,(fine+i)*2,row*2,colors[v]);
+ }
+}
+void hd_sprite(int x,int y,int row,int t,int attr,int hud,int native_x,const uint8_t *opaque,uint8_t lo,uint8_t hi){
+ if(!hd_ready)return;
+ int pal=attr&3;
+ const uint32_t *art=hud?NULL:find_tile(1,pal,t,attr>>6);
+ for(int i=0;i<8;i++){
+  int px=x+i;
+  if(px<0||px>=426||((attr&32)&&opaque[y*426+px]))continue;
+  if(!hud&&native_x+i>=0&&native_x+i<8&&!(g_ppumask&4))continue;
+  int bit=(attr&64)?i:7-i,v=((lo>>bit)&1)|(((hi>>bit)&1)<<1);
+  if(!art&&!v)continue;
+  uint32_t *d=hd_pixels+2*(y*852+px);
+  if(!art)put(d,NULL,0,0,g_nes_palette[g_ppu_pal[16+4*pal+v]&63]);
+  else for(int dy=0;dy<2;dy++)for(int dx=0;dx<2;dx++){
+   int u=(7-bit)*2+((attr&64)?1-dx:dx),r=row*2+((attr&128)?1-dy:dy);
+   d[dy*852+dx]=blend(d[dy*852+dx],art[r*16+u]);
+  }
+ }
+}
