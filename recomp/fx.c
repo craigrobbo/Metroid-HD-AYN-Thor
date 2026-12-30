@@ -168,6 +168,16 @@ void fx_begin(int ox,int oy,int area){
  }
 }
 void fx_player(int x,int y){lamp(x,y,82,0x224566);}
+// Short luminous core with a broader reflection on textured surfaces.
+// Use the projectile's displayed position, including widescreen margins.
+static void beam(int x,int y,int rgb){
+ if(!(fx_options&LIGHT))return;
+ glow(x,y,92,rgb,148);
+ for(int j=-30;j<=30;j++)for(int i=-30;i<=30;i++){
+  int d=900-i*i-j*j;
+  if(d>0)add(x+i,y+j,rgb,(d*d*43)/810000);
+ }
+}
 void fx_sprite(int x,int y,int t,int attr){
  x=2*x+8;y=2*y+8;
  if((fx_options&ROOM)&&(t==0x0f||t==0x6a)&&!(attr&128)){
@@ -176,8 +186,8 @@ void fx_sprite(int x,int y,int t,int attr){
   spill(x,y,80,64,c,46+pulse(0,48)/4);
  }
  if(t==0x7d)lamp(x+8,y+8,70+abs(clockfx%48-24)/2,0x218aff);
- if(t==0x30)lamp(x,y,53,0xffa032);
- if(t==0x4c)lamp(x,y,54,0x62aaff);
+ if(t==0x30)beam(x,y,0xffa749);
+ if(t==0x4c)beam(x,y,0x70caff);
 }
 static void impact(int x,int y){
 #ifndef __ANDROID__

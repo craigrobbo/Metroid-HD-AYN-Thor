@@ -1,4 +1,4 @@
-# HDS Recomp 2.0 alpha 7
+# HDS Recomp 2.0 alpha 8
 
 Android ARM64 port using the cycle recompiler, upstream widescreen renderer and expanded actors. The Android host presents the top screen through ANativeWindow and feeds CPU and cartridge RAM to the existing Thor progress display. System switches between the 426×240 renderer and an experimental 852×480 texture pass. Quick saves use a separate slot and app ID from 0.11.
 
@@ -50,3 +50,9 @@ The texture compiler now accepts four-digit tile indices, separates the Kraid an
 ### Alpha 7 lighting
 
 The HD renderer uses a surface-dependent screen blend. Dark backgrounds catch little light and bright textures retain channel headroom. Doors use one continuous light per emitting strip. Fixtures have smaller source regions and shallower pulses. The liquid edge casts a short reflection, with fewer embers. The broad overhead colour wash is gone. No texture reimport is required.
+
+### Alpha 8 camera and beams
+
+When a scrolling room reuses a nametable before the last picture has been displayed, resolve the displayed scroll against the nearby CPU world coordinate. This preserves the PPU's fine scroll without blending frames. Run the wrap checks with `cc scroll_test.c -o /tmp/hds-scroll && /tmp/hds-scroll` from recomp. Re-run preparation in a fresh build directory for the updated renderer hooks.
+
+The Lighting switch also controls the beam core and coloured surface reflection, anchored to the displayed projectile tile.

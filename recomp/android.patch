@@ -213,7 +213,7 @@
 +    String status="ARM64   /   RECOMP";
 @@ -639 +609 @@
 -    text(c,hasPack?hdSummary:"Metroid HDS 0.11",400,130,17,WHITE);
-+    text(c,"2.0 alpha 7   •   Wide frames "+data[136]+"   •   Audio underruns "+underruns,400,130,17,WHITE);
++    text(c,"2.0 alpha 8   •   Wide frames "+data[136]+"   •   Audio underruns "+underruns,400,130,17,WHITE);
 @@ -643,6 +613,8 @@
 -    String wideLabel=!wideMode?"4:3   /   Original":probe||!hasPack?"16:9   /   HD required":
 -      data[135]==6?"16:9   /   Door scroll":data[135]==4?"16:9   /   Wide active":data[135]==5?"16:9   /   Side walls":data[135]==3?"16:9   /   Aligning":

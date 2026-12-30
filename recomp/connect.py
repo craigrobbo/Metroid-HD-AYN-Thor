@@ -19,3 +19,14 @@ p=Path("metroid_ws_render.c")
 s=p.read_text()
 assert s.count("    if (!met_actors_draw(")==1
 p.write_text("#include \"fx.h\"\n"+s.replace("    if (!met_actors_draw(","    if(hd_ready)fx_room();\n    if (!met_actors_draw("))
+
+p=Path("metroid_ws_render.c")
+s=p.read_text()
+old="""        origin_x=s_cells.cell_x[current]*256+(sx&255);
+        origin_y=s_cells.cell_y[current]*240+(sy%240);"""
+new="""        int px=s_cells.cell_x[current]*256+(sx&255);
+        int py=s_cells.cell_y[current]*240+(sy%240);
+        origin_x=horiz?hds_scroll(origin_x,px,512):px;
+        origin_y=horiz?py:hds_scroll(origin_y,py,480);"""
+assert s.count(old)==1
+p.write_text('#include "scroll.h"\n'+s.replace(old,new))
