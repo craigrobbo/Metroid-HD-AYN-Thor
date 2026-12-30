@@ -1,12 +1,12 @@
-# HDS Recomp 2.0 alpha 10
+# HDS Recomp 2.0 alpha 11
 
 Android ARM64 port using the cycle recompiler, upstream widescreen renderer and expanded actors. The Android host presents the top screen through ANativeWindow and feeds CPU and cartridge RAM to the existing Thor progress display. System switches between the 426×240 renderer and an experimental 852×480 texture pass. Quick saves use a separate slot and app ID from 0.11.
 
-The texture compiler takes artwork from the local 2.0 ZIP. It matches a subset of tile, palette and animation rules. It skips the cartridge patch and replacement soundtrack. Expect some original sprites, incorrect colours and missing effects. Opening Brinstar has desktop smoke coverage. Door scrolling, bosses, other regions, device audio and the secondary display need physical testing.
+The texture compiler takes artwork from the local 2.0 ZIP. It matches a subset of tile, palette and animation rules. The original cartridge runs without the pack patch. The host handles pack playback. Expect some original sprites, incorrect colours and missing effects. Opening Brinstar has desktop smoke coverage. Door scrolling, bosses, other regions, device audio and the secondary display need physical testing.
 
 ## Personal build on Linux x86-64
 
-Use full Git clones of [MetroidNESRecomp](https://github.com/mstan/MetroidNESRecomp) and [nesrecomp](https://github.com/RetroPortingToolKit/nesrecomp). prepare.sh extracts selected files at pinned revisions. Use an original USA iNES cartridge file and the local HD 2.0 archive. Install gcc, git, patch, Python 3 with Pillow, zip, Java 17 and the Android tools. Set ANDROID_NDK_HOME to NDK r27c, BUILD_TOOLS to Android build-tools 35, ANDROID_JAR to the API 35 android.jar, ECJ_JAR to the Eclipse compiler JAR and KEYSTORE to a single-key signing keystore. Export KEY_PASSWORD for the store and key.
+Use full Git clones of [MetroidNESRecomp](https://github.com/mstan/MetroidNESRecomp) and [nesrecomp](https://github.com/RetroPortingToolKit/nesrecomp). prepare.sh extracts selected files at pinned revisions. Use an original USA iNES cartridge file and the local HD 2.0 archive. Install gcc, git, patch, Python 3 with Pillow and DejaVu Sans Mono Bold, zip, Java 17 and the Android tools. Set ANDROID_NDK_HOME to NDK r27c, BUILD_TOOLS to Android build-tools 35, ANDROID_JAR to the API 35 android.jar, ECJ_JAR to the Eclipse compiler JAR and KEYSTORE to a single-key signing keystore. Export KEY_PASSWORD for the store and key.
 
 Run from the project root with a fresh tmp20 directory name available.
 
@@ -70,3 +70,11 @@ For desktop terrain regression, copy map_test.c to a private test build in place
 Under System → Audio, drag Master, Music or SFX in 10% steps. The new buses start at 100% and Master retains the old Volume preference. The mixer follows the driver's per-channel effect reservation and continuation flags before filtering, preserving shared-channel interruptions and the original balance at equal levels. It changes playback only. The game can still interrupt a music voice for a muted effect. Reset Audio restores all three levels, tone and buffer defaults.
 
 For a private desktop check, use mix_test.c as the host link harness and run it with music and SFX percentages as two arguments. The test measures peak samples during the title, idle gameplay and a beam shot. It does not write audio files.
+
+### Alpha 11
+
+Enable HD textures and System → Audio → HD Audio for local pack playback. The host streams the supplied recordings through stb_vorbis and routes game events to the Music and SFX buses. Unmapped effects can be silent. Late game cues need testing. HD title, selection and password layouts use pack artwork, supplemental glyphs and live game state.
+
+Quick Save now commits the game, terrain and discovery data together. Older quick saves remain readable until the first new save takes precedence. Terrain encoding runs on a separate worker. Loading refreshes the paused HUD and replaces exploration history.
+
+From tmp20 run bash ../recomp/link.sh media followed by ./testgame and ./testgame long to check pack decoding, cue changes, state restoration and the idle title loop. Keep assets and builds private.

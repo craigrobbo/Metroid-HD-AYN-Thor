@@ -27,13 +27,14 @@ int recomp_atomic_file_store(const char*path,const void*data,size_t len){
  if(fclose(fp)||!ok||rename(tmp,path)){unlink(tmp);return 0;}return 1;
 }
 
+#include "media.h"
 void hds_volume(int music,int sfx);
 static int boot(const char*path){
- fx_reset();
+ fx_reset();media_reset();
  FILE*fp=fopen(path,"rb");if(!fp)return 0;
  size_t len=131088;uint8_t*d=malloc(len);if(!d){fclose(fp);return 0;}
  int valid=fread(d,1,len,fp)==len && fgetc(fp)==EOF && cyc_load_ines(d,len);
- fclose(fp);free(d);
+ fclose(fp);if(valid)cues11(d);free(d);
  if(!valid||cyc_prg_hash()!=cyc_native_prg_hash)return 0;
  cyc_set_region(CYC_REGION_NTSC);
  cyc_power_on(0);cyc_run_power_on();
@@ -55,7 +56,9 @@ static const uint32_t *step(uint8_t key,int *w,int *h){
  cyc_render_frame_done();
  hd_ready=0;
  const uint32_t *view=cyc_render_present(w,h);
- hd_finish();return view;
+ hd_finish();
+ if(menu11()){*w=852;*h=480;return hd_pixels;}
+ return view;
 }
 #ifndef __ANDROID__
 #include <assert.h>
@@ -117,6 +120,7 @@ JNIEXPORT jint JNICALL API(openCore)(JNIEnv* env,jclass cls,jstring root,jstring
  char texturepath[1024];
  snprintf(texturepath,sizeof texturepath,"%s/textures-v4.bin",dir);
  hd_load(texturepath);
+ snprintf(texturepath,sizeof texturepath,"%s/media11.bin",dir);media_open(texturepath);
  (*env)->ReleaseStringUTFChars(env,root,dir);
  return boot(path)?48000:0;
 }
@@ -125,13 +129,26 @@ JNIEXPORT void JNICALL API(surface)(JNIEnv* env,jclass cls,jobject s){
  window=s?ANativeWindow_fromSurface(env,s):NULL;
  width=height=0;
 }
-JNIEXPORT jboolean JNICALL API(slot)(JNIEnv* env,jclass cls,jboolean load){
- char err[256];
- if(load)fx_reset();
- return load?cyc_state_load_file(slotpath,err,sizeof err):cyc_state_save_file(slotpath,err,sizeof err);
+JNIEXPORT jbyteArray JNICALL API(snapshot)(JNIEnv* env,jclass cls){
+ uint8_t *bytes=NULL;size_t n=0;char error[256];
+ if(!cyc_state_save(&bytes,&n,error,sizeof error))return NULL;
+ jbyteArray result=(*env)->NewByteArray(env,n);
+ if(result)(*env)->SetByteArrayRegion(env,result,0,n,(const jbyte*)bytes);
+ free(bytes);return result;
+}
+JNIEXPORT jboolean JNICALL API(restore)(JNIEnv* env,jclass cls,jbyteArray raw){
+ char err[256];int ok=0;
+ if(raw){
+  int n=(*env)->GetArrayLength(env,raw);
+  jbyte *data=(*env)->GetByteArrayElements(env,raw,NULL);
+  if(data){ok=cyc_state_load((uint8_t*)data,n,err,sizeof err);
+   (*env)->ReleaseByteArrayElements(env,raw,data,JNI_ABORT);}
+ }else ok=cyc_state_load_file(slotpath,err,sizeof err);
+ if(ok){fx_reset();media_reset();cyc_presentation_sync();}
+ return ok;
 }
 JNIEXPORT void JNICALL API(closeCore)(JNIEnv* env,jclass cls){
- metroid_ws_disable();
+ media_reset();metroid_ws_disable();
 }
 static void present(const uint32_t *pixels,int w,int h){
  if(!pixels||!window||w<=0||h<=0)return;
@@ -159,20 +176,7 @@ JNIEXPORT jboolean JNICALL API(roomPixels)(JNIEnv* env,jclass cls,jint id,jintAr
  (*env)->SetIntArrayRegion(env,pixels,0,128*120,(const jint*)room);
  return JNI_TRUE;
 }
-JNIEXPORT jint JNICALL API(frame)(JNIEnv* env,jclass cls,jint keys,jshortArray audio,jintArray stats,jboolean wide,jint effects,jint music,jint sfx){
- hds_volume(music,sfx);
- int w=0,h=0;
- uint8_t pad=((keys&256)>>1)|((keys&1)<<6)|((keys&4)<<3)|((keys&8)<<1)|
-             ((keys&16)>>1)|((keys&32)>>3)|((keys&64)>>5)|((keys&128)>>7);
- hd_on=wide;fx_options=effects&15;beam_strength=(effects>>4)&7;
- const uint32_t *pixels=step(pad,&w,&h);
- if(hd_ready){pixels=hd_pixels;w=852;h=480;}
- present(pixels,w,h);
- static int16_t samples[8192];
- size_t n=cyc_audio_read(samples,4096);
- if(n*2>(*env)->GetArrayLength(env,audio))return 0;
- for(size_t i=n;i>0;i--)samples[2*i-1]=samples[2*i-2]=samples[i-1];
- (*env)->SetShortArrayRegion(env,audio,0,n*2,samples);
+static void readout(JNIEnv* env,jintArray stats,int w,int h){
  if(stats&&(*env)->GetArrayLength(env,stats)>=137){
   const uint8_t*r=cyc_cpu_ram();
   jint v[137]={r[29],r[30],r[80],r[79],r[262],r[263],0,w,h};
@@ -194,6 +198,28 @@ JNIEXPORT jint JNICALL API(frame)(JNIEnv* env,jclass cls,jint keys,jshortArray a
   v[136]=met_render_stats()->frames_wide;
   (*env)->SetIntArrayRegion(env,stats,0,137,v);
  }
+}
+JNIEXPORT void JNICALL API(refresh)(JNIEnv* env,jclass cls,jintArray stats){
+ readout(env,stats,width,height);
+}
+JNIEXPORT jint JNICALL API(frame)(JNIEnv* env,jclass cls,jint keys,jshortArray audio,jintArray stats,jboolean wide,jint effects,jint music,jint sfx){
+ int pack=media&&wide&&(effects&128);
+ if(pack_playing!=pack){media_reset();pack_playing=pack;}
+ hds_volume(music,sfx);
+ int w=0,h=0;
+ uint8_t pad=((keys&256)>>1)|((keys&1)<<6)|((keys&4)<<3)|((keys&8)<<1)|
+             ((keys&16)>>1)|((keys&32)>>3)|((keys&64)>>5)|((keys&128)>>7);
+ hd_on=wide;fx_options=effects&15;beam_strength=(effects>>4)&7;
+ const uint32_t *pixels=step(pad,&w,&h);
+ if(hd_ready){pixels=hd_pixels;w=852;h=480;}
+ present(pixels,w,h);
+ static int16_t samples[8192];
+ size_t n=cyc_audio_read(samples,4096);
+ if(n*2>(*env)->GetArrayLength(env,audio))return 0;
+ if(pack)media_mix(samples,n,music,sfx,cyc_cpu_ram());
+ else for(size_t i=n;i>0;i--)samples[2*i-1]=samples[2*i-2]=samples[i-1];
+ (*env)->SetShortArrayRegion(env,audio,0,n*2,samples);
+ readout(env,stats,w,h);
  return n*2;
 }
 #endif

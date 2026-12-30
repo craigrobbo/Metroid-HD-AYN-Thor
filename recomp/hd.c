@@ -110,6 +110,10 @@ void hd_background(int x,int y,int n,int fine,int row,int t,int pal,uint8_t lo,u
 }
 void hd_sprite(int x,int y,int row,int t,int attr,int hud,int native_x,const uint8_t *opaque,uint8_t lo,uint8_t hi){
  if(!hd_ready)return;
+ // A stale priority tile in the spawn packet can flash high above the
+ // materialisation effect. Restrict the guard to its exact bank and pattern.
+ if(!hud&&area==0&&g_ram[30]==3&&y==36&&t==0x14&&attr==0x20&&
+    g_ppu_pal[17]==0x16&&g_ppu_pal[18]==0x19&&g_ppu_pal[19]==0x27)return;
  if(hud==1&&fx_options&&nhud<1024){
   hudlines[nhud++]=(HudLine){x,y,row,t,attr,lo,hi};return;
  }

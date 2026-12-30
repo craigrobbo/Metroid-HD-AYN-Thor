@@ -2,6 +2,7 @@
 set -eu
 out=$1
 engine=engine.c
+if [[ $out == media ]];then engine=media_test.c; out=host;fi
 if [[ $out == fx ]];then engine=fx_smoke.c; out=host;fi
 if [[ $out == arm ]]; then
  CC="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang"

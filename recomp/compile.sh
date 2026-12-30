@@ -11,3 +11,6 @@ printf '%s\n' sdk/runner/cyc/*.c sdk/runner/cyc/vendor/emu2413/emu2413.c sdk/run
  opt=-O2; [[ $f == generated/* ]] && opt=-O1
  "$CC" $flags $opt -c "$f" -o "$o"
  fi' _
+# Compile the repository's existing public-domain decoder as C, without the frontend PCH.
+vorbis=../MesenCE-master/Utilities/Audio
+sed '/^#include "pch.h"/d' "$vorbis/stb_vorbis.cpp" | "$CC" $flags -O2 -I"$vorbis" -x c -c - -o "$out/hds_vorbis.o"
