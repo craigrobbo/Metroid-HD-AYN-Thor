@@ -84,9 +84,14 @@ typedef struct {int x,y,row,t,attr;uint8_t lo,hi;} HudLine;
 static HudLine hudlines[1024];
 static int nhud;
 static int field_x,field_y;
+// Save tile references before effects, HUD and actors are composited.
+// Two 8px tile rows form the last complete 16px course of blocks.
+typedef struct {uint8_t tile,palette,valid;} EdgeTile;
+static EdgeTile edge_tiles[2][33];
 static const uint32_t *field_wall;
 int field_camera;
 void hd_begin(int ox,int oy,int width){
+ memset(edge_tiles,0,sizeof edge_tiles);
  field_camera=width==426;field_x=ox;field_y=oy;
  area=g_ram[0x74]&15;
  if(!hd_on||!table||width!=426||area>4)return;
@@ -110,6 +115,10 @@ void hd_begin(int ox,int oy,int width){
  fx_begin(ox,oy,area);
 }
 void hd_background(int x,int y,int n,int fine,int row,int t,int pal,uint8_t lo,uint8_t hi,const uint32_t *colors){
+ if(field_camera&&x>=85&&x<341&&(y==224||y==232)&&!row){
+  int col=(x-85+(field_x&7))/8;
+  edge_tiles[(y-224)/8][col]=(EdgeTile){t,pal,1};
+ }
  if(!hd_ready||t==255)return;
  if((!row||y==0)&&(!fine||x==0))fx_tile(2*(x-fine),2*(y-row),t);
  const uint32_t *art=find_tile(0,pal,t,0);
@@ -272,36 +281,63 @@ void hds_field_sprite(uint32_t *dst,int rows,int x,int y,int tile,int attr){
   }
  }
 }
-static int shaft_join(const uint8_t *upper,const uint8_t *lower){
- if(!upper||!lower)return 0;
- int gap=0;
- for(int i=0;i<32;i++){
-  if(upper[928+i]==255&&lower[i]==255){if(++gap>=2)return 1;}
-  else gap=0;
+// Map cells share room numbers across areas. Use the same boundaries as
+// Nav.area so we never decode a different area's room with the active bank.
+static int field_zone(int x,int y){
+ if(x<=12){
+  if((y>=16&&!(x==6&&y<=17))||y>=18)return 2;
+  if((y>=7&&y<=11&&x<=10)||(x<=3&&y<=6))return 4;
+  return 0;
  }
+ if(y>=24||(y>=22&&x>=24&&x<=25))return 3;
+ if(y>=13||(x>=24&&y>=9)||(x==22&&y==12))return 1;
  return 0;
 }
-// Fill beneath a closed floor using only the last course of the visible
-// terrain. Never decode the room below a horizontal corridor.
-static void field_floor(uint32_t *dst,int first,const uint8_t *left,const uint8_t *right,int scroll){
+static const uint8_t *field_next(int x,int y){
+ if((unsigned)x>=32||y<1||y>=32)return NULL;
+ if(field_zone(x,y)!=field_zone(x,y-1))return NULL;
+ return met_render_room_terrain(x,y);
+}
+int hds_field(uint32_t *dst){
+ if(!field_camera||g_ram[29]||g_ram[30]!=3||!(g_ppumask&8)||g_ram[0x74]>4)return 0;
+ if(field_x<0||field_y<0||field_x>=32*256||field_y>=32*240)return 0;
+ int x=field_x/256,scroll=field_x%256,cy=field_y/240+1,off=field_y%240;
  int base=(g_ppuctrl&16)?4096:0;
- for(int j=first;j<192;j++){
-  int depth=j-first,ty=28+((depth>>3)&1),v=depth&7;
-  // Stagger whole 16-pixel blocks below the seam to break up vertical stripes.
-  static const int course[12]={0,3,7,2,6,1,5,0,4,7,1,6};
-  int shift=course[depth/16]*2;
-  int light=256-(depth*215)/192;
+ // A horizontal camera may straddle two rooms. Resolve the lower cell
+ // independently on each side, including when the floor above is solid.
+ const uint8_t *room[2]={0},*floor[2]={0};
+ int fill_start[2]={0};
+ int count=scroll&&x<31?2:1;
+ for(int i=0;i<count;i++){
+  room[i]=field_next(x+i,cy);
+  if(!room[i])floor[i]=met_render_room_terrain(x+i,cy-1);
+ }
+ int actor_rows=room[0]&&!scroll&&!(g_ram[0x49]&2)?192:0;
+ for(int j=0;j<192;j++){
+  int y=j+off;
+  if(y==240){
+   for(int i=0;i<count;i++)if(room[i]){
+    fill_start[i]=j;floor[i]=room[i];room[i]=field_next(x+i,cy+1);
+   }
+   if(!room[0]&&actor_rows)actor_rows=j;
+  }
   for(int px=0;px<256;){
-   int wx=scroll+px;
-   const uint8_t *src=wx>=256?right:left;
-   if(!src)src=left?left:right;
-   int tx=((wx>>3)+shift)&31;
+   int wx=scroll+px,side=wx/256,tx=(wx/8)&31;
+   int fill=!room[side],depth=fill?j-fill_start[side]:0;
+   const uint8_t *src=fill?floor[side]:room[side];
+   int ty=fill?28+((depth/8)&1):(y%240)/8,v=fill?(depth&7):(y&7);
    int t=src?src[ty*32+tx]:255;
-   int pal=src?(src[960+56+tx/4]>>((ty&2)*2+(tx&2)))&3:0;
-   const uint8_t *bits=g_chr_ram+base+t*16;
+   int a=src?src[960+(ty/4)*8+tx/4]:0,pal=(a>>((ty&2)*2+(tx&2)))&3;
+   if(fill&&!off){
+    EdgeTile e=edge_tiles[ty-28][(px+(scroll&7))/8];
+    if(e.valid){t=e.tile;pal=e.palette;}
+   }
+   int light=256-depth*215/192;
    const uint32_t *art=hd_ready&&t!=255?find_tile(0,pal,t,0):NULL;
+   const uint8_t *bits=g_chr_ram+base+t*16;
    for(int u=wx&7;u<8&&px<256;u++,px++){
     int ci=t==255?0:((bits[v]>>(7-u))&1)|(((bits[v+8]>>(7-u))&1)<<1);
+    field_solid[j][px]=ci!=0;
     uint32_t c=g_nes_palette[g_ppu_pal[ci?pal*4+ci:0]&63];
     for(int b=0;b<2;b++)for(int k=0;k<2;k++){
      uint32_t value=c;
@@ -318,61 +354,6 @@ static void field_floor(uint32_t *dst,int first,const uint8_t *left,const uint8_
    }
   }
  }
-}
-int hds_field(uint32_t *dst){
- if(!field_camera||g_ram[29]||g_ram[30]!=3||!(g_ppumask&8)||g_ram[0x74]>4)return 0;
- if(field_x<0||field_y<0||field_x>=32*256||field_y>=32*240)return 0;
- int x=field_x/256,start=field_y+240,cy=start/240,off=start%240;
- if((g_ram[0x49]&2)||field_x%256){
-  int fy=field_y/240,scroll=field_x%256;
-  const uint8_t *left=met_render_room_terrain(x,fy);
-  const uint8_t *right=scroll&&x<31?met_render_room_terrain(x+1,fy):NULL;
-  if(!left&&!right)return 0;
-  field_floor(dst,0,left,right,scroll);
-  return 192;
- }
- const uint8_t *room=cy<32?met_render_room_terrain(x,cy):NULL;
- if(!room||(!off&&!shaft_join(met_render_room_terrain(x,cy-1),room))){
-  const uint8_t *floor=met_render_room_terrain(x,cy-1);
-  if(!floor)return 0;
-  field_floor(dst,0,floor,NULL,0);
-  return 192;
- }
- int base=(g_ppuctrl&16)?4096:0,rows=0;
- for(int j=0;j<192;j++){
-  int y=j+off;
-  if(y==240){
-   const uint8_t *next=cy<31?met_render_room_terrain(x,cy+1):NULL;
-   if(!shaft_join(room,next))break;
-   room=next;
-  }
-  y%=240;
-  int ty=y/8,v=y%8;
-  for(int tx=0;tx<32;tx++){
-   int t=room[ty*32+tx],a=room[960+(ty/4)*8+tx/4];
-   int pal=(a>>((ty&2)*2+(tx&2)))&3;
-   const uint32_t *art=hd_ready&&t!=255?find_tile(0,pal,t,0):NULL;
-   const uint8_t *bits=g_chr_ram+base+t*16;
-   for(int u=0;u<8;u++){
-    int px=tx*8+u,ci=t==255?0:((bits[v]>>(7-u))&1)|(((bits[v+8]>>(7-u))&1)<<1);
-    field_solid[j][px]=ci!=0;
-    uint32_t c=g_nes_palette[g_ppu_pal[ci?pal*4+ci:0]&63];
-    for(int b=0;b<2;b++)for(int k=0;k<2;k++){
-     uint32_t value=c;
-     if(hd_ready&&(art||!ci)){
-      int wy=sy+480+j*2+b,wx=sx+170+px*2+k;
-      if(wy>=1440)wy-=720;
-      if(wx>=1536)wx-=768;
-      value=color(field_wall[wy*1536+wx]);
-      if(art)value=blend(value,art[(2*v+b)*16+2*u+k]);
-     }
-     dst[(2*j+b)*512+px*2+k]=value|0xff000000;
-    }
-   }
-  }
-  rows++;
- }
- if(rows<192)field_floor(dst,rows,room,NULL,0);
- hds_field_actors(dst,rows);
+ if(actor_rows)hds_field_actors(dst,actor_rows);
  return 192;
 }

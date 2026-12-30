@@ -59,6 +59,37 @@ int main(){
   assert(hd?same>384*510*9/10:same==384*510);
   assert(memcmp(view,view+352*512,32*512*sizeof(uint32_t)));
   printf("corridor hd=%d scroll and depth passed\n",hd);
+  // A camera spanning (5,14) and (6,14) has a lower cell only on
+  // the right. Compare both halves with their aligned equivalents.
+  hd_begin(5*256+128,14*240,426);
+  assert(hds_field(view)==192);
+  memcpy(sky,view,sizeof view);
+  for(int side=0;side<2;side++){
+   hd_begin((5+side)*256,14*240,426);
+   assert(hds_field(view)==192);
+   int matches=0;
+   for(int j=0;j<384;j++)for(int i=0;i<256;i++)
+    matches+=sky[j*512+side*256+i]==view[j*512+(1-side)*256+i];
+   printf("mixed hd %d side %d match %d\n",hd,side,matches);fflush(stdout);
+   assert(matches>(hd?384*256/2:384*256-1));
+  }
+  // Check a real lower room is the same through a horizontal camera
+  // as it is through a shaft camera, even across a solid boundary.
+  hd_begin(11*256,14*240,426);
+  assert(hds_field(view)==192);memcpy(sky,view,sizeof view);
+  r[0x49]=0;hd_begin(11*256,14*240,426);
+  assert(hds_field(view)==192);assert(!memcmp(sky,view,sizeof view));
+  r[0x49]=2;
+  // Override one displayed block where no room exists below.
+  hd_begin(3*256,14*240,426);assert(hds_field(view)==192);
+  memcpy(sky,view,sizeof view);
+  uint32_t black[4]={0};
+  hd_background(85,224,8,0,0,255,0,0,0,black);
+  assert(hds_field(view)==192);
+  for(int j=0;j<384;j+=32){
+   assert(memcmp(sky+j*512,view+j*512,16*sizeof(uint32_t)));
+   assert(!memcmp(sky+j*512+16,view+j*512+16,496*sizeof(uint32_t)));
+  }
   r[0x49]=0;
  }
  // Rebind the test camera to Brinstar shaft cells. Only compare margins,
