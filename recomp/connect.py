@@ -7,3 +7,11 @@ def insert(file,after,extra):
 insert('metroid_ws_render.c','    s_native_x0 = native_x0;', '    hd_begin(origin_x,origin_y,out_w);')
 insert('metroid_ws_render.c','                int px0 = rx & 7;', '                hd_background(ox,oy,span,px0,fine_y,tile,pb,lo,hi,colors);')
 insert('metroid_ws_actors.c','int chr=base+tile*16+(r&7);uint8_t lo=g_chr_ram[chr],hi=g_chr_ram[chr+8];','            hd_sprite(x,y,r&7,tile,s->attr,s->hud,s->x,opaque,lo,hi);')
+insert('metroid_ws_actors.c','typedef struct { int16_t x, y; uint8_t tile, attr, hud; } Sprite;', '#include "pose.h"')
+insert('metroid_ws_actors.c','int tall=(g_ppuctrl&0x20)!=0,height=tall?16:8;', '    choose_pose(present,present_count,tall);')
+p=Path('metroid_ws_actors.c')
+s=p.read_text()
+assert s.count('hd_sprite(x,y,')==1
+p.write_text(s.replace('hd_sprite(x,y,','''if(n==pose_anchor&&row==0)
+                hd_pose(pose_x+native_x0,pose_y,pose_flip,pose_row,pose_palette,s->attr&32,opaque);
+            if(!pose_part(s))hd_sprite(x,y,'''))

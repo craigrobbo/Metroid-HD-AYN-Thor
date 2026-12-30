@@ -19,7 +19,7 @@ for l in lines:
   if len(f)>=4 and f[2].isdigit() and f[3].isdigit():times[f[0]]=(int(f[2]),int(f[3]))
 chosen={}
 env={1,44,45,46,47,48,49}
-actors={2,3,11,25,26,27,28,29,30,31,32,43,61,62}
+actors={2,3,40,11,25,26,27,28,29,30,31,32,43,61,62}
 for line in lines:
  if '<tile>' not in line:continue
  cond,s=line.split('<tile>',1)
@@ -31,7 +31,8 @@ for line in lines:
  if bank==0:continue
  if sheet in env and bank not in (4,10,16,19,22,28):continue
  if sheet in actors and bank not in (2,3,8,9,14,15,20,21,26,27):continue
- if sheet in (2,26,27,28,29,30,31,32,25):bank=255
+ if sheet==40 and (bank!=2 or t not in (4,0x30,0x3d,0x3e,0x4c,0x4e,0x75)):continue
+ if sheet in (40,2,26,27,28,29,30,31,32,25):bank=255
  if sheet==3 and bank==3:bank=2
  if sheet in (11,43,61,62):bank={11:8,43:14,61:20,62:26}[sheet]
  if sheet in (44,):bank=16
@@ -49,14 +50,14 @@ for line in lines:
  if sheet in env and penalty>1:continue
  for flip in range(4 if sheet in actors else 1):
   if flip&mask!=val:continue
-  for v in ([phase] if phase else [1,2,3] if bank==255 and sheet!=25 else [0]):
+  for v in ([phase] if phase else [1,2,3] if bank==255 and sheet not in (25,40) else [0]):
    key=bank,t,int(pal,16),flip,v
    priority=penalty*20+(2-mask.bit_count())+(0 if phase else 1)
    if key not in chosen or priority<chosen[key][0]:chosen[key]=priority,{}
    if priority==chosen[key][0]:chosen[key][1].setdefault((period,start),(sheet,int(x),int(y)))
 assets=Path('assets');assets.mkdir(exist_ok=True)
 with (assets/'textures.bin').open('wb') as fp:
- fp.write(b'HDS1')
+ fp.write(b'HDS2')
  entries=[]
  for key,(_,frames) in chosen.items():
   period=next(iter(frames))[0]
@@ -77,3 +78,13 @@ with (assets/'textures.bin').open('wb') as fp:
  for n in ['brinstar-blue','norfair1','kraid','tourian','ridley1','brinstar-gold']:
   im=read(n+'.png');assert im.size==(1536,1440)
   fp.write(im.tobytes())
+
+ # Whole poses for the original cartridge's unpatched sprite layouts.
+ for sheet in (2,26,29,30):
+  im=read(images[sheet])
+  for y in (0,128,256,384,832,960,1088,1216,1344,1472):
+   strip=im.crop((0,y,640,y+64))
+   # The pack marks unused jump cells in solid magenta.
+   if y in (832,960,1088):
+    strip.putdata([(0,0,0,0) if c==(255,0,255,255) else c for c in strip.getdata()])
+   fp.write(strip.tobytes())

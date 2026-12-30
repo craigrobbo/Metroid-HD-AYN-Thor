@@ -57,6 +57,8 @@ static const uint32_t *step(uint8_t key,int *w,int *h){
 int main(){
  hd_load("assets/textures.bin");
  for(int run=0;run<2;run++){
+  extern unsigned hd_misses,hd_poses;
+  hd_misses=hd_poses=0;
   assert(boot("user.nes"));
   int16_t pcm[4096];int w,h,playing=0,signal=0;size_t total=0;
   char err[256]={0};uint64_t native=cyc_run_native_cycles;
@@ -86,6 +88,8 @@ int main(){
    }
   }
   printf("native %llu audio %zu signal %d playing %d\n",(unsigned long long)(cyc_run_native_cycles-native),total,signal,playing);
+  printf("HD whole poses %u, unmatched visible sprite tiles %u\n",hd_poses,hd_misses);
+  assert(hd_poses>=450&&hd_misses<=4);
   assert(signal&&total>950000&&playing>200&&met_render_stats()->frames_wide>100);
   metroid_ws_disable();
  }
@@ -106,7 +110,7 @@ JNIEXPORT jint JNICALL API(openCore)(JNIEnv* env,jclass cls,jstring root,jstring
  snprintf(path,sizeof path,"%s/Game.nes",dir);
  snprintf(slotpath,sizeof slotpath,"%s/recomp-usa.state",dir);
  char texturepath[1024];
- snprintf(texturepath,sizeof texturepath,"%s/textures-v1.bin",dir);
+ snprintf(texturepath,sizeof texturepath,"%s/textures-v2.bin",dir);
  hd_load(texturepath);
  (*env)->ReleaseStringUTFChars(env,root,dir);
  return boot(path)?48000:0;

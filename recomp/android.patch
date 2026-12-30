@@ -179,8 +179,8 @@
 -    hdSummary=h[0]+"×   /   "+h[1]+" sheets   /   "+h[2]+" tiles"+(h[4]==1?"   /   Patched":"")+(h[3]>0?"   /   Paths fixed "+h[3]:"");
 -   }
 +   profile="recomp-usa";
-+   File tex=new File(run,"textures-v1.bin");
-+   if(tex.length()!=62417740L){
++   File tex=new File(run,"textures-v2.bin");
++   if(tex.length()!=68987660L){
 +    File temp=new File(run,"textures.tmp");
 +    try(InputStream src=getAssets().open("textures.bin")){
 +     copy(src,temp,128L*1024*1024);
@@ -207,7 +207,7 @@
 +    String status="ARM64   /   RECOMP";
 @@ -639 +606 @@
 -    text(c,hasPack?hdSummary:"Metroid HDS 0.11",400,130,17,WHITE);
-+    text(c,"Metroid HDS   /   2.0 alpha 2",400,130,17,WHITE);
++    text(c,"Metroid HDS   /   2.0 alpha 3",400,130,17,WHITE);
 @@ -643,5 +610,2 @@
 -    String wideLabel=!wideMode?"4:3   /   Original":probe||!hasPack?"16:9   /   HD required":
 -      data[135]==6?"16:9   /   Door scroll":data[135]==4?"16:9   /   Wide active":data[135]==5?"16:9   /   Side walls":data[135]==3?"16:9   /   Aligning":
@@ -295,7 +295,7 @@
 +   if(code==108&&page<=1){if(page==0)change(1);choose(0);return true;}
 @@ -905 +908 @@
 -    text(c,note.isEmpty()?"M E T R O I D   H D S       /       0.11       •       A Y N   T H O R":note,640,698,18,ice);
-+    text(c,note.isEmpty()?"M E T R O I D   H D S       /       2.0   ALPHA   2       •       A Y N   T H O R":note,640,698,18,ice);
++    text(c,note.isEmpty()?"M E T R O I D   H D S       /       2.0   ALPHA   3       •       A Y N   T H O R":note,640,698,18,ice);
 @@ -919,2 +922,2 @@
 -    text(c,rom?"CARTRIDGE   /   READY":"CARTRIDGE   /   EMPTY",330,431,21,rom?ice:MUTED);
 -    text(c,pack?"HD PACK   /   INSTALLED":"HD PACK   /   EMPTY",330,479,21,pack?ice:MUTED);

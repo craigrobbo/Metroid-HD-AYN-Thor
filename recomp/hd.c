@@ -1,4 +1,5 @@
 #include "hd.h"
+#include "cyc_core.h"
 #include "cyc_presentation.h"
 #include "cyc_ring.h"
 #include <fcntl.h>
@@ -15,6 +16,9 @@ static int area,sx,sy;
 static const uint32_t* lookup[2][4][4][256];
 static const uint32_t empty;
 int hd_on,hd_ready;
+#ifndef __ANDROID__
+unsigned hd_misses,hd_poses;
+#endif
 uint32_t hd_pixels[852*480];
 #define PANEL (1536*1440)
 void hd_load(const char *path){
@@ -25,7 +29,7 @@ void hd_load(const char *path){
  const uint32_t *p=mmap(NULL,st.st_size,PROT_READ,MAP_PRIVATE,f,0);close(f);
  if(p==MAP_FAILED)return;
  unsigned count=p[1],images=p[2];
- if(memcmp(p,"HDS1",4)||count>65535||images>60000||12+count*sizeof(Entry)+images*1024+6*PANEL*4!=st.st_size){
+ if(memcmp(p,"HDS2",4)||count>65535||images>60000||12+count*sizeof(Entry)+images*1024+6*PANEL*4+4*10*640*64*4!=st.st_size){
   munmap((void*)p,st.st_size);return;
  }
  table=(const Entry*)(p+3);tiles=(const uint32_t*)(table+count);
@@ -44,6 +48,8 @@ static const uint32_t *find_tile(int sp,int pal,int t,int flip){
  int i=pal*4+sp*16;
  uint32_t key=(sp?0xff000000u:((uint32_t)g_ppu_pal[0]<<24))|
    (g_ppu_pal[i+1]<<16)|(g_ppu_pal[i+2]<<8)|g_ppu_pal[i+3];
+ // Pickups use the same artwork while the NES flashes palette slots.
+ if(sp&&(t==0x7d||t==0x7e||t==0x8d||t==0x8e))key=0xff152138u;
  int bank=area*6+(sp?2:4);
  int phase=g_ram[0x308]>=0xfc?1:g_ram[0x308]?3:2;
  int winner=-1,score=-1;
@@ -99,6 +105,9 @@ void hd_sprite(int x,int y,int row,int t,int attr,int hud,int native_x,const uin
  if(!hd_ready)return;
  int pal=attr&3;
  const uint32_t *art=hud?NULL:find_tile(1,pal,t,attr>>6);
+#ifndef __ANDROID__
+ if(!hud&&!art&&row==0&&x>=-7&&x<426)hd_misses++;
+#endif
  for(int i=0;i<8;i++){
   int px=x+i;
   if(px<0||px>=426||((attr&32)&&opaque[y*426+px]))continue;
@@ -110,6 +119,28 @@ void hd_sprite(int x,int y,int row,int t,int attr,int hud,int native_x,const uin
   else for(int dy=0;dy<2;dy++)for(int dx=0;dx<2;dx++){
    int u=(7-bit)*2+((attr&64)?1-dx:dx),r=row*2+((attr&128)?1-dy:dy);
    d[dy*852+dx]=blend(d[dy*852+dx],art[r*16+u]);
+  }
+ }
+}
+
+void hd_pose(int x,int y,int flip,int row,int pal,int behind,const uint8_t *opaque){
+ if(!hd_ready)return;
+#ifndef __ANDROID__
+ hd_poses++;
+#endif
+ size_t size=0;const uint8_t *ram=cyc_cart_ram(&size);
+ int suit=(ram&&size>0x878&&(ram[0x878]&32))?2:0;
+ if(g_ppu_pal[18+4*pal]==0x2c)suit++;
+ if(row>=4)row+=g_ram[0x308]>=0xfc?0:g_ram[0x308]?2:1;
+ int frame=((cyc_ring_frame%35)*2+1)/7;
+ const uint32_t *src=wall+6*PANEL+(suit*10+row)*640*64+frame*64;
+ for(int j=0;j<64;j++){
+  int py=2*y+j;if(py<0||py>=480)continue;
+  for(int i=0;i<64;i++){
+   int px=2*x+i;if(px<0||px>=852)continue;
+   if(behind&&opaque[(py/2)*426+px/2])continue;
+   uint32_t *dst=hd_pixels+py*852+px;
+   *dst=blend(*dst,src[j*640+(flip?63-i:i)]);
   }
  }
 }
