@@ -1,4 +1,4 @@
-# HDS Recomp 2.0 alpha 8
+# HDS Recomp 2.0 alpha 9
 
 Android ARM64 port using the cycle recompiler, upstream widescreen renderer and expanded actors. The Android host presents the top screen through ANativeWindow and feeds CPU and cartridge RAM to the existing Thor progress display. System switches between the 426×240 renderer and an experimental 852×480 texture pass. Quick saves use a separate slot and app ID from 0.11.
 
@@ -56,3 +56,11 @@ The HD renderer uses a surface-dependent screen blend. Dark backgrounds catch li
 When a scrolling room reuses a nametable before the last picture has been displayed, resolve the displayed scroll against the nearby CPU world coordinate. This preserves the PPU's fine scroll without blending frames. Run the wrap checks with `cc scroll_test.c -o /tmp/hds-scroll && /tmp/hds-scroll` from recomp. Re-run preparation in a fresh build directory for the updated renderer hooks.
 
 The Lighting switch also controls the beam core and coloured surface reflection, anchored to the displayed projectile tile.
+
+### Alpha 9 lower display and sound
+
+The map samples the physical cell occupied by the player, excluding adjacent cells that the game preloads. It builds a 128 × 120 terrain bitmap from the room's tiles and attributes, using available HD textures with a console tile fallback. Each cell opens as a whole when entered. Live actors and doors drawn as sprites are excluded. Use pinch or +/− to zoom, drag to pan and tap the crosshair to resume following. Pins are filtered by exploration and collection or defeat. Quick save writes the snapshots to terrain9.bin beside the state. Rooms from earlier saves have outlines until revisited.
+
+System contains Game, Display, Audio, Controls and Advanced. Tap the gold bars to set volume or beam glow. The player/projectile lighting master switch is in Advanced. Audio runs at 48 kHz with band-limited APU synthesis. Clear bypasses the added tone filter. Smooth and Warm mix in progressively more low-pass filtering. Tap Buffer to cycle 65, 110 and 165 ms requests, subject to Android's buffer limits. Longer buffers can prevent dropouts at the cost of latency. Underruns are cumulative for this audio track.
+
+For desktop terrain regression, copy map_test.c to a private test build in place of the main harness when linking the host objects. The test exercises the opening corridor, including preload, and checks that adjacent terrain is inaccessible.

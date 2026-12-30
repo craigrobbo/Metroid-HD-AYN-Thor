@@ -184,3 +184,35 @@ void hd_finish(void){
   HudLine u=hudlines[i];hd_sprite(u.x,u.y,u.row,u.t,u.attr,2,0,NULL,u.lo,u.hi);
  }
 }
+
+#include "metroid_ws.h"
+// Only rasterize the occupied room. Never sample the composed picture,
+// neighboring rooms, actor sprites, transient light, or the top HUD.
+int hd_map(int x,int y,uint32_t *dst){
+ if((unsigned)x>=32||(unsigned)y>=32||met_render_cells()->cell_x[g_ram[0x30c]&1]!=x||
+    met_render_cells()->cell_y[g_ram[0x30c]&1]!=y||
+    g_ram[29]||g_ram[30]!=3||g_ram[0x74]>4||!(g_ppumask&8))return 0;
+ const uint8_t *src=met_render_room_terrain(x,y);
+ if(!src)return 0;
+ int base=(g_ppuctrl&16)?4096:0,solid=0;
+ for(int j=0;j<30;j++)for(int i=0;i<32;i++){
+  int t=src[j*32+i],a=src[960+(j/4)*8+i/4];
+  int pal=(a>>((j&2)*2+(i&2)))&3;
+  const uint32_t *art=hd_ready&&t!=255?find_tile(0,pal,t,0):NULL;
+  const uint8_t *bits=g_chr_ram+base+t*16;
+  for(int v=0;v<4;v++)for(int u=0;u<4;u++){
+   uint32_t best=0xff010512;int peak=0;
+   if(t!=255)for(int dy=0;dy<2;dy++)for(int dx=0;dx<2;dx++){
+    int r=v*2+dy,k=7-u*2-dx;
+    int ci=((bits[r]>>k)&1)|(((bits[r+8]>>k)&1)<<1);
+    uint32_t c=art?blend(0xff010512,art[(r*2+1)*16+(7-k)*2+1]):
+     ci?g_nes_palette[g_ppu_pal[4*pal+ci]&63]:0xff010512;
+    int light=((c>>16)&255)+2*((c>>8)&255)+(c&255);
+    if(light>peak){peak=light;best=c;}
+   }
+   if(peak>90)solid++;
+   dst[(j*4+v)*128+i*4+u]=best|0xff000000;
+  }
+ }
+ return solid>10;
+}

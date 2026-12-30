@@ -15,7 +15,7 @@ static Blast blasts[6];
 static Lamp lamps[24];
 static int camx,camy,zone=-1,clockfx,nlamp,head,boom,kick,previous[3],lastx[3],lasty[3];
 static unsigned seed;
-int fx_options=15;
+int fx_options=15,beam_strength=3;
 #ifndef __ANDROID__
 int fx_hits,fx_kicks;
 #endif
@@ -172,10 +172,10 @@ void fx_player(int x,int y){lamp(x,y,82,0x224566);}
 // Use the projectile's displayed position, including widescreen margins.
 static void beam(int x,int y,int rgb){
  if(!(fx_options&LIGHT))return;
- glow(x,y,92,rgb,148);
+ glow(x,y,92,rgb,148*beam_strength/3);
  for(int j=-30;j<=30;j++)for(int i=-30;i<=30;i++){
   int d=900-i*i-j*j;
-  if(d>0)add(x+i,y+j,rgb,(d*d*43)/810000);
+  if(d>0)add(x+i,y+j,rgb,(d*d*43*beam_strength)/2430000);
  }
 }
 void fx_sprite(int x,int y,int t,int attr){

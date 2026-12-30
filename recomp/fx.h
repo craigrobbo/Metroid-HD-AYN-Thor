@@ -12,3 +12,5 @@ extern int fx_hits,fx_kicks;
 #endif
 void fx_tile(int x,int y,int t);
 void fx_room(void);
+
+extern int beam_strength;

@@ -36,6 +36,7 @@ static int boot(const char*path){
  if(!valid||cyc_prg_hash()!=cyc_native_prg_hash)return 0;
  cyc_set_region(CYC_REGION_NTSC);
  cyc_power_on(0);cyc_run_power_on();
+ cyc_set_audio_synthesis(CYC_AUDIO_SYNTH_BAND_LIMITED);
  if(!cyc_audio_enable(48000))return 0;
  if(!cyc_hooks_validate())return 0;
  met_cycle_init();metroid_ws_init();
@@ -150,11 +151,18 @@ static void present(const uint32_t *pixels,int w,int h){
  }
  ANativeWindow_unlockAndPost(window);
 }
+JNIEXPORT jboolean JNICALL API(roomPixels)(JNIEnv* env,jclass cls,jint id,jintArray pixels){
+ static uint32_t room[128*120];
+ if(!pixels||(*env)->GetArrayLength(env,pixels)!=128*120||(unsigned)id>=1024||
+    !hd_map(id%32,id/32,room))return JNI_FALSE;
+ (*env)->SetIntArrayRegion(env,pixels,0,128*120,(const jint*)room);
+ return JNI_TRUE;
+}
 JNIEXPORT jint JNICALL API(frame)(JNIEnv* env,jclass cls,jint keys,jshortArray audio,jintArray stats,jboolean wide,jint effects){
  int w=0,h=0;
  uint8_t pad=((keys&256)>>1)|((keys&1)<<6)|((keys&4)<<3)|((keys&8)<<1)|
              ((keys&16)>>1)|((keys&32)>>3)|((keys&64)>>5)|((keys&128)>>7);
- hd_on=wide;fx_options=effects&15;
+ hd_on=wide;fx_options=effects&15;beam_strength=(effects>>4)&7;
  const uint32_t *pixels=step(pad,&w,&h);
  if(hd_ready){pixels=hd_pixels;w=852;h=480;}
  present(pixels,w,h);
@@ -175,6 +183,12 @@ JNIEXPORT jint JNICALL API(frame)(JNIEnv* env,jclass cls,jint keys,jshortArray a
    }
   }
   v[130]=r[0x74];v[131]=r[0x99];v[132]=r[0x10a];v[133]=r[0x10b];
+  // MapX/Y can point at a preloaded neighbour. Use the player's physical cell.
+  const MetWsCells *cells=met_render_cells();
+  int nt=r[0x30c]&1;
+  v[2]=cells->cell_x[nt];v[3]=cells->cell_y[nt];
+  v[134]=r[0x30e];v[135]=r[0x30d];
+  if(v[135]>=240||!(cells->cell_x[nt]>=0 && cells->cell_y[nt]>=0))v[2]=255;
   v[136]=met_render_stats()->frames_wide;
   (*env)->SetIntArrayRegion(env,stats,0,137,v);
  }
