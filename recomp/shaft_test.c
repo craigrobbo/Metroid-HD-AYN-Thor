@@ -27,4 +27,45 @@ int main(){
  r[80]=8;r[0x4d]^=1;hd_begin(7*256,7*240,426);assert(!memcmp(sky,hd_pixels,sizeof sky));
  hd_begin(13*256,7*240,426);assert(memcmp(sky,hd_pixels,sizeof sky));
  puts("background passed");
+ static uint32_t view[512*384];
+ for(int hd=0;hd<=1;hd++){
+  hd_on=hd;hd_ready=0;
+  hd_begin(11*256,10*240,426);
+  assert(hds_field(view)==192);
+  unsigned distinct=0;
+  for(int i=1;i<512*384;i++)distinct+=view[i]!=view[i-1];
+  assert(distinct>1000);
+  printf("field %d colours %u\n",hd,distinct);
+  hd_begin(11*256,10*240+156,426);
+  assert(hds_field(view)==192);
+  hd_begin(11*256,13*240+156,426);
+  assert(hds_field(view)==84);
+  hd_begin(11*256,14*240,426);
+  assert(hds_field(view)==0);
+  r[0x49]=2;hd_begin(11*256,10*240,426);
+  assert(hds_field(view)==0);r[0x49]=0;
+ }
+ // Rebind the test camera to Brinstar shaft cells. Only compare margins,
+ // leaving the centre PPU and the status counter out of the pixel counts.
+ MetWsCells *cells=(MetWsCells*)met_render_cells();
+ assert(shaft_doors(10,11)&1);
+ for(int k=0;k<3;k++){
+  int cy=(int[]){11,14,7}[k],mask=(int[]){0,2,1}[k];
+  for(int n=0;n<2;n++){cells->cell_x[n]=11;cells->cell_y[n]=cy+n;}
+  for(int hd=0;hd<=1;hd++){
+   hd_on=hd;hd_ready=0;
+   assert(met_render_frame(buf,426,240,85,NULL,NULL));
+   memcpy(sky,hd_pixels,sizeof sky);
+   hd_begin(11*256,cy*240,426);
+   int left=0,right=0;
+   for(int y=56;y<240;y++)for(int x=0;x<426;x++)if(x<85||x>=341){
+    int idx=2*y*852+2*x;
+    int diff=hd?sky[idx]!=hd_pixels[idx]:buf[y*426+x]!=g_nes_palette[g_ppu_pal[0]&63];
+    if(x<85)left+=diff;else right+=diff;
+   }
+   printf("cell %d hd %d mask %d left %d right %d\n",cy,hd,shaft_rows[100],left,right);fflush(stdout);
+   assert(shaft_rows[100]==mask);
+   assert((left>0)==!!(mask&2)&&(right>0)==!!(mask&1));
+  }
+ }
 }

@@ -1,4 +1,4 @@
-# HDS Recomp 2.0 alpha 12
+# HDS Recomp 2.0 alpha 14
 
 Android ARM64 port using the cycle recompiler, upstream widescreen renderer and expanded actors. The Android host presents the top screen through ANativeWindow and feeds CPU and cartridge RAM to the existing Thor progress display. System switches between the 426×240 renderer and an experimental 852×480 texture pass. Quick saves use a separate slot and app ID from 0.11.
 
@@ -84,3 +84,11 @@ From tmp20 run bash ../recomp/link.sh media followed by ./testgame and ./testgam
 Vertical scrolling limits terrain and non-HUD actors to the shaft column. HD keeps the ambient backdrop in the margins. Horizontal rooms retain the expanded view. Brinstar uses the displayed camera and transition palette to select a backdrop. The Morph Ball uses eight complete frames per suit/weapon combination, aligned at the floor. Regenerate textures.bin and recompile both widescreen units after upgrading.
 
 The host shaft test forces vertical scroll on a live gameplay frame and checks both graphics modes. It also changes the streaming cell and facing direction with a fixed camera. Real door transitions still need device testing.
+
+### Alpha 13 and 14
+
+In vertical shafts, only exits on the player's side of the wall reveal neighbouring terrain and sprites. Visibility is evaluated separately for each side of each visible map cell. The desktop shaft test checks a false exit and real left and right passages in both graphics modes.
+
+On a second display, select Field or use a free L2 or R2 trigger. Tap the view or press the trigger again for Map. L1 retains pause and R1 cycles the tabs with the default bindings. The experimental view shows the next 192 game pixels below a vertical shaft, centred on the 256-pixel play area. It refreshes every second game frame and falls back to the map outside shafts. Terrain is read without marking rooms visited. Only already submitted sprites are eligible, so offscreen enemies and pickups can be absent. The upper display retains physics and camera control.
+
+Run bash ../recomp/link.sh shaft and ./testgame from tmp20. The checks simulate camera positions with live Brinstar room data. Verify trigger events, presentation timing and physical alignment on the handheld.

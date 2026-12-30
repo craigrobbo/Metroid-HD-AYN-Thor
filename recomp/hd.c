@@ -17,6 +17,7 @@ static int area,sx,sy,camera_x;
 static const uint32_t* lookup[2][4][4][256];
 static const uint32_t empty;
 int hd_on,hd_ready;
+uint8_t shaft_rows[240];
 #ifndef __ANDROID__
 unsigned hd_misses,hd_poses;
 #endif
@@ -82,7 +83,11 @@ static inline void put(uint32_t*d,const uint32_t *art,int u,int v,uint32_t fallb
 typedef struct {int x,y,row,t,attr;uint8_t lo,hi;} HudLine;
 static HudLine hudlines[1024];
 static int nhud;
+static int field_x,field_y;
+static const uint32_t *field_wall;
+int field_camera;
 void hd_begin(int ox,int oy,int width){
+ field_camera=width==426;field_x=ox;field_y=oy;
  area=g_ram[0x74]&15;
  if(!hd_on||!table||width!=426||area>4)return;
  hd_ready=1;camera_x=ox;nhud=0;
@@ -94,6 +99,7 @@ void hd_begin(int ox,int oy,int width){
  int panel=area==0&&gold?5:area;
  sx=((ox-85)%768+768)%768;sy=(oy%720+720)%720;
  const uint32_t *src=wall+PANEL*panel;
+ field_wall=src;
  for(int y=0;y<480;y++){
   const uint32_t *row=src+(sy+y)*1536;int x=sx;
   for(int i=0;i<852;i++){
@@ -129,7 +135,7 @@ void hd_sprite(int x,int y,int row,int t,int attr,int hud,int native_x,const uin
 #endif
  for(int i=0;i<8;i++){
   int px=x+i;
-  if(!hud&&!(g_ram[0x49]&2)&&(unsigned)(native_x+i)>=256)continue;
+  if(!hud&&!shaft_visible(native_x+i,y))continue;
   if(px<0||px>=426||((attr&32)&&opaque&&opaque[y*426+px]))continue;
   if(!hud&&native_x+i>=0&&native_x+i<8&&!(g_ppumask&4))continue;
   int bit=(attr&64)?i:7-i,v=((lo>>bit)&1)|(((hi>>bit)&1)<<1);
@@ -247,4 +253,75 @@ int hd_map(int x,int y,uint32_t *dst){
   }
  }
  return solid>10;
+}
+
+// A centred 256 x 192 continuation below the top viewport, at 2x scale.
+static uint8_t field_solid[192][256];
+void hds_field_sprite(uint32_t *dst,int rows,int x,int y,int tile,int attr){
+ const uint32_t *art=hd_ready?find_tile(1,attr&3,tile,attr>>6):NULL;
+ const uint8_t *bits=g_chr_ram+((g_ppuctrl&8)?4096:0)+tile*16;
+ for(int j=0;j<8;j++)for(int i=0;i<8;i++){
+  int px=x+i,py=y+j;
+  if((unsigned)px>=256||py<0||py>=rows||((attr&32)&&field_solid[py][px]))continue;
+  int u=(attr&64)?7-i:i,v=(attr&128)?7-j:j;
+  int ci=((bits[v]>>(7-u))&1)|(((bits[v+8]>>(7-u))&1)<<1);
+  for(int b=0;b<2;b++)for(int a=0;a<2;a++){
+   uint32_t *d=dst+(py*2+b)*512+px*2+a;
+   if(art)*d=blend(*d,art[(2*v+(attr&128?1-b:b))*16+2*u+(attr&64?1-a:a)]);
+   else if(ci)*d=g_nes_palette[g_ppu_pal[16+4*(attr&3)+ci]&63];
+  }
+ }
+}
+static int shaft_join(const uint8_t *upper,const uint8_t *lower){
+ if(!upper||!lower)return 0;
+ int gap=0;
+ for(int i=0;i<32;i++){
+  if(upper[928+i]==255&&lower[i]==255){if(++gap>=2)return 1;}
+  else gap=0;
+ }
+ return 0;
+}
+int hds_field(uint32_t *dst){
+ if(!field_camera||g_ram[29]||g_ram[30]!=3||(g_ram[0x49]&2)||!(g_ppumask&8)||g_ram[0x74]>4)return 0;
+ int x=field_x/256,start=field_y+240,cy=start/240,off=start%240;
+ if(field_x<0||field_x%256||x>=32||start<240||cy>=32)return 0;
+ const uint8_t *room=met_render_room_terrain(x,cy);
+ if(!room||(!off&&!shaft_join(met_render_room_terrain(x,cy-1),room)))return 0;
+ int base=(g_ppuctrl&16)?4096:0,rows=0;
+ for(int j=0;j<192;j++){
+  int y=j+off;
+  if(y==240){
+   const uint8_t *next=cy<31?met_render_room_terrain(x,cy+1):NULL;
+   if(!shaft_join(room,next))break;
+   room=next;
+  }
+  y%=240;
+  int ty=y/8,v=y%8;
+  for(int tx=0;tx<32;tx++){
+   int t=room[ty*32+tx],a=room[960+(ty/4)*8+tx/4];
+   int pal=(a>>((ty&2)*2+(tx&2)))&3;
+   const uint32_t *art=hd_ready&&t!=255?find_tile(0,pal,t,0):NULL;
+   const uint8_t *bits=g_chr_ram+base+t*16;
+   for(int u=0;u<8;u++){
+    int px=tx*8+u,ci=t==255?0:((bits[v]>>(7-u))&1)|(((bits[v+8]>>(7-u))&1)<<1);
+    field_solid[j][px]=ci!=0;
+    uint32_t c=g_nes_palette[g_ppu_pal[ci?pal*4+ci:0]&63];
+    for(int b=0;b<2;b++)for(int k=0;k<2;k++){
+     uint32_t value=c;
+     if(hd_ready&&(art||!ci)){
+      int wy=sy+480+j*2+b,wx=sx+170+px*2+k;
+      if(wy>=1440)wy-=720;
+      if(wx>=1536)wx-=768;
+      value=color(field_wall[wy*1536+wx]);
+      if(art)value=blend(value,art[(2*v+b)*16+2*u+k]);
+     }
+     dst[(2*j+b)*512+px*2+k]=value|0xff000000;
+    }
+   }
+  }
+  rows++;
+ }
+ for(int i=rows*1024;i<192*1024;i++)dst[i]=0xff030915;
+ hds_field_actors(dst,rows);
+ return rows;
 }

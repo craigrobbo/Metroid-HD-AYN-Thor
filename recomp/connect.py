@@ -31,25 +31,34 @@ new="""        int px=s_cells.cell_x[current]*256+(sx&255);
 assert s.count(old)==1
 p.write_text('#include "scroll.h"\n'+s.replace(old,new))
 
-# Vertical shafts have one playable column. Adjacent world-map entries
-# can be completely unrelated rooms, including their resident doors.
-p=Path('metroid_ws_render.c')
+# Scope each side to the visible shaft cell. Recompute after the displayed
+# scroll correction so that rows from different cells cannot share exits.
+p=Path("metroid_ws_render.c")
 s=p.read_text()
-old='            src = cell_source(cx, cy, rx >> 3, ty,'
+mark="    hd_begin(origin_x,origin_y,out_w);"
+assert s.count(mark)==1
+s=s.replace(mark,"""    if(horiz)memset(shaft_rows,3,sizeof shaft_rows);
+    else {
+        int column=floordiv(origin_x+128,256);
+        for(int y=0;y<240;){
+            int cy=floordiv(origin_y+y,240);
+            int end=(cy+1)*240-origin_y;
+            if(end>240)end=240;
+            memset(shaft_rows+y,shaft_doors(column,cy),end-y);
+            y=end;
+        }
+    }
+"""+mark)
+old="            src = cell_source(cx, cy, rx >> 3, ty,"
 assert s.count(old)==1
-p.write_text(s.replace(old,'''            int side = ox < native_x0 || ox >= native_x0 + 256;
-            src = (!horiz && side) ? NULL : cell_source(cx, cy, rx >> 3, ty,'''))
-p=Path('metroid_ws_actors.c')
+p.write_text(s.replace(old,"            src = !shaft_visible(ox-native_x0,oy) ? NULL : cell_source(cx, cy, rx >> 3, ty,"))
+p=Path("metroid_ws_actors.c")
 s=p.read_text()
-old='    choose_pose(present,present_count,tall);'
+old="            int r=(s->attr&0x80)?height-1-row:row;"
 assert s.count(old)==1
-s=s.replace(old,old+'''
-    int shaft=!(g_ram[MET_ScrollDir]&2);''')
-old='        int base=tall?((s->tile&1)?0x1000:0):((g_ppuctrl&8)?0x1000:0);'
+s=s.replace(old,"""            if(!s->hud&&(s->x>=256||s->x<=-8)&&!shaft_visible(s->x,y))continue;
+"""+old)
+old="                if(!s->hud && s->x+col>=0"
 assert s.count(old)==1
-s=s.replace(old,'''        if(shaft&&!s->hud&&(s->x>=256||s->x<=-8))continue;
-'''+old)
-old='                if(!s->hud && s->x+col>=0'
-assert s.count(old)==1
-p.write_text(s.replace(old,'''                if(shaft&&!s->hud&&(unsigned)(s->x+col)>=256)continue;
-'''+old))
+p.write_text(s.replace(old,"""                if(!s->hud&&!shaft_visible(s->x+col,y))continue;
+"""+old)+'\n#include "shaft.h"\n')

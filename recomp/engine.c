@@ -54,7 +54,7 @@ static const uint32_t *step(uint8_t key,int *w,int *h){
  cyc_run_frame();
  cyc_presentation_sync();metroid_ws_post_nmi(cyc_ring_frame);
  cyc_render_frame_done();
- hd_ready=0;
+ field_camera=hd_ready=0;
  const uint32_t *view=cyc_render_present(w,h);
  hd_finish();
  if(menu11()){*w=852;*h=480;return hd_pixels;}
@@ -174,6 +174,12 @@ JNIEXPORT jboolean JNICALL API(roomPixels)(JNIEnv* env,jclass cls,jint id,jintAr
  if(!pixels||(*env)->GetArrayLength(env,pixels)!=128*120||(unsigned)id>=1024||
     !hd_map(id%32,id/32,room))return JNI_FALSE;
  (*env)->SetIntArrayRegion(env,pixels,0,128*120,(const jint*)room);
+ return JNI_TRUE;
+}
+JNIEXPORT jboolean JNICALL API(fieldPixels)(JNIEnv* env,jclass cls,jintArray pixels){
+ static uint32_t field[512*384];
+ if(!pixels||(*env)->GetArrayLength(env,pixels)!=512*384||!hds_field(field))return JNI_FALSE;
+ (*env)->SetIntArrayRegion(env,pixels,0,512*384,(const jint*)field);
  return JNI_TRUE;
 }
 static void readout(JNIEnv* env,jintArray stats,int w,int h){
