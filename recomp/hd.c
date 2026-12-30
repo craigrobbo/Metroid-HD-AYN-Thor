@@ -1,4 +1,5 @@
 #include "hd.h"
+#include "fx.h"
 #include "cyc_core.h"
 #include "cyc_presentation.h"
 #include "cyc_ring.h"
@@ -77,10 +78,14 @@ static inline void put(uint32_t*d,const uint32_t *art,int u,int v,uint32_t fallb
  d[0]=blend(d[0],s[0]);d[1]=blend(d[1],s[1]);
  d[852]=blend(d[852],s[16]);d[853]=blend(d[853],s[17]);
 }
+// Composite the game HUD last so explosions never move the energy readout.
+typedef struct {int x,y,row,t,attr;uint8_t lo,hi;} HudLine;
+static HudLine hudlines[1024];
+static int nhud;
 void hd_begin(int ox,int oy,int width){
  area=g_ram[0x74]&15;
  if(!hd_on||!table||width!=426||area>4)return;
- hd_ready=1;camera_x=ox;
+ hd_ready=1;camera_x=ox;nhud=0;
  memset(lookup,0,sizeof lookup);
  int panel=area==0&&g_ram[0x50]>=8?5:area;
  sx=((ox-85)%768+768)%768;sy=(oy%720+720)%720;
@@ -92,6 +97,7 @@ void hd_begin(int ox,int oy,int width){
    if(x==1536)x=768;
   }
  }
+ fx_begin(ox,oy,area);
 }
 void hd_background(int x,int y,int n,int fine,int row,int t,int pal,uint8_t lo,uint8_t hi,const uint32_t *colors){
  if(!hd_ready||t==255)return;
@@ -103,6 +109,10 @@ void hd_background(int x,int y,int n,int fine,int row,int t,int pal,uint8_t lo,u
 }
 void hd_sprite(int x,int y,int row,int t,int attr,int hud,int native_x,const uint8_t *opaque,uint8_t lo,uint8_t hi){
  if(!hd_ready)return;
+ if(hud==1&&fx_options&&nhud<1024){
+  hudlines[nhud++]=(HudLine){x,y,row,t,attr,lo,hi};return;
+ }
+ if(!hud&&row==0)fx_sprite(x,y,t,attr);
  int pal=attr&3;
  const uint32_t *art=hud?NULL:find_tile(1,pal,t,attr>>6);
 #ifndef __ANDROID__
@@ -110,7 +120,7 @@ void hd_sprite(int x,int y,int row,int t,int attr,int hud,int native_x,const uin
 #endif
  for(int i=0;i<8;i++){
   int px=x+i;
-  if(px<0||px>=426||((attr&32)&&opaque[y*426+px]))continue;
+  if(px<0||px>=426||((attr&32)&&opaque&&opaque[y*426+px]))continue;
   if(!hud&&native_x+i>=0&&native_x+i<8&&!(g_ppumask&4))continue;
   int bit=(attr&64)?i:7-i,v=((lo>>bit)&1)|(((hi>>bit)&1)<<1);
   if(!art&&!v)continue;
@@ -133,6 +143,7 @@ void hd_pose(int x,int y,int flip,int row,int pal,int behind,const uint8_t *opaq
  if(g_ppu_pal[18+4*pal]==0x2c)suit++;
  // The standing and airborne strips have 16 extra texels of padding
  // behind the muzzle. Keep the body centred over the same world point.
+ fx_player(2*x+32,2*y+32);
  int world=camera_x+x-85;
  // Against a wall the cartridge briefly presents a running shot while
  // standing still. Keep the standing cannon on those stationary frames.
@@ -162,5 +173,13 @@ void hd_pose(int x,int y,int flip,int row,int pal,int behind,const uint8_t *opaq
    uint32_t *dst=hd_pixels+py*852+px;
    *dst=blend(*dst,src[j*640+(flip?63-i:i)]);
   }
+ }
+}
+
+void hd_finish(void){
+ if(!hd_ready||!fx_options){fx_reset();return;}
+ fx_finish();
+ for(int i=0;i<nhud;i++){
+  HudLine u=hudlines[i];hd_sprite(u.x,u.y,u.row,u.t,u.attr,2,0,NULL,u.lo,u.hi);
  }
 }

@@ -1,4 +1,4 @@
-# HDS Recomp 2.0 alpha 4
+# HDS Recomp 2.0 alpha 5
 
 Android ARM64 port using the cycle recompiler, upstream widescreen renderer and expanded actors. The Android host presents the top screen through ANativeWindow and feeds CPU and cartridge RAM to the existing Thor progress display. System switches between the 426×240 renderer and an experimental 852×480 texture pass. Quick saves use a separate slot and app ID from 0.11.
 
@@ -17,7 +17,7 @@ bash ../recomp/compile.sh host && bash ../recomp/link.sh host && ./testgame
 bash ../recomp/compile.sh arm && bash ../recomp/link.sh arm && bash ../recomp/apk.sh
 ```
 
-The desktop smoke test runs two scripted boots, switches graphics, checks audio and exercises a save and load. The signed HDS-Recomp-2.0-alpha4.apk installs as uk.thor.hdsrecomp. Select the same USA cartridge or its ZIP on first launch. Use System to save manually before quitting.
+The desktop smoke test runs two scripted boots, switches graphics, checks audio and exercises a save and load. The signed HDS-Recomp-2.0-alpha5.apk installs as uk.thor.hdsrecomp. Select the same USA cartridge or its ZIP on first launch. Use System to save manually before quitting.
 
 Keep tmp20 private, including the APK, extracted artwork, snapshots and generated code. See NOTICE.txt and the upstream licences included by apk.sh. Rebuild from a fresh work directory after changing headers or build flags.
 
@@ -34,3 +34,9 @@ The desktop smoke test counts whole poses and unmatched non-HUD sprite tiles in 
 ### Pose alignment in Alpha 4
 
 A complete pose now owns its off-grid cannon tile. Projectiles remain independent. Standing and airborne art uses a corrected horizontal offset, running animation tracks world travel, and aiming up uses full-height strips. The new textures-v3.bin replaces older caches after successful installation. Test both directions, firing while pushing against a wall, changing direction, jumping and aiming upward.
+
+### Lighting and missile effects in Alpha 5
+
+With HD textures enabled, System offers independent Lighting, Particles and Shake buttons. Lighting adds local glows to Samus, pickups and projectiles. Particles include ambient motes, warmer embers in Norfair and Ridley, missile exhaust and a short impact burst. Shake moves the world by at most four HD pixels for nine frames. The energy and missile HUD is composited after the effects. These options persist on the device. The NES graphics path is unchanged.
+
+For the private desktop missile regression run `bash ../recomp/link.sh fx` from tmp20 after building host objects. Run `./fxtest 7` and `./fxtest 3` for all effects and no shake respectively. The test seeds temporary missile ammunition in its own desktop session, checks for false impacts on shots that leave the screen, and verifies the number of frames of shake after a hit.

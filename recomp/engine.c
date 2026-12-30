@@ -5,6 +5,7 @@
 #include <unistd.h>
 #include "cyc_core.h"
 #include "hd.h"
+#include "fx.h"
 #include "cyc_run.h"
 #include "cyc_render.h"
 #include "cyc_hooks.h"
@@ -27,6 +28,7 @@ int recomp_atomic_file_store(const char*path,const void*data,size_t len){
 }
 
 static int boot(const char*path){
+ fx_reset();
  FILE*fp=fopen(path,"rb");if(!fp)return 0;
  size_t len=131088;uint8_t*d=malloc(len);if(!d){fclose(fp);return 0;}
  int valid=fread(d,1,len,fp)==len && fgetc(fp)==EOF && cyc_load_ines(d,len);
@@ -50,7 +52,8 @@ static const uint32_t *step(uint8_t key,int *w,int *h){
  cyc_presentation_sync();metroid_ws_post_nmi(cyc_ring_frame);
  cyc_render_frame_done();
  hd_ready=0;
- return cyc_render_present(w,h);
+ const uint32_t *view=cyc_render_present(w,h);
+ hd_finish();return view;
 }
 #ifndef __ANDROID__
 #include <assert.h>
@@ -122,6 +125,7 @@ JNIEXPORT void JNICALL API(surface)(JNIEnv* env,jclass cls,jobject s){
 }
 JNIEXPORT jboolean JNICALL API(slot)(JNIEnv* env,jclass cls,jboolean load){
  char err[256];
+ if(load)fx_reset();
  return load?cyc_state_load_file(slotpath,err,sizeof err):cyc_state_save_file(slotpath,err,sizeof err);
 }
 JNIEXPORT void JNICALL API(closeCore)(JNIEnv* env,jclass cls){
@@ -146,11 +150,11 @@ static void present(const uint32_t *pixels,int w,int h){
  }
  ANativeWindow_unlockAndPost(window);
 }
-JNIEXPORT jint JNICALL API(frame)(JNIEnv* env,jclass cls,jint keys,jshortArray audio,jintArray stats,jboolean wide){
+JNIEXPORT jint JNICALL API(frame)(JNIEnv* env,jclass cls,jint keys,jshortArray audio,jintArray stats,jboolean wide,jint effects){
  int w=0,h=0;
  uint8_t pad=((keys&256)>>1)|((keys&1)<<6)|((keys&4)<<3)|((keys&8)<<1)|
              ((keys&16)>>1)|((keys&32)>>3)|((keys&64)>>5)|((keys&128)>>7);
- hd_on=wide;
+ hd_on=wide;fx_options=effects&7;
  const uint32_t *pixels=step(pad,&w,&h);
  if(hd_ready){pixels=hd_pixels;w=852;h=480;}
  present(pixels,w,h);

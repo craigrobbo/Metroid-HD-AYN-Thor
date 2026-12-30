@@ -6,6 +6,9 @@
 @@ -19 +19 @@
 - String profile;boolean plain;
 + String profile;
+@@ -21 +21 @@
+- static native int frame(int keys,short[] sound,int[] stats,boolean wide);
++ static native int frame(int keys,short[] sound,int[] stats,boolean wide,int effects);
 @@ -24,3 +24,2 @@
 - static native String inspectHD(int[] info);
 - volatile String hdSummary="";
@@ -28,28 +31,30 @@
 @@ -101 +107 @@
 - volatile boolean wideMode;
 +
-@@ -122,0 +129 @@
+@@ -122,0 +129,2 @@
 + volatile boolean textures=true;
-@@ -128 +135,2 @@
++ volatile int effects=7;
+@@ -128 +136,3 @@
 -  wideMode=prefs.getBoolean("wide9",false);
 +
++  effects=prefs.getInt("effects",7)&7;
 +  textures=prefs.getBoolean("textures",true);
-@@ -159 +167 @@
+@@ -159 +169 @@
 - public void onResume(){super.onResume();active=true;hide(getWindow());if(stage!=null)panels();}
 + public void onResume(){super.onResume();active=true;hide(getWindow());if(stage!=null||launcher!=null)panels();}
-@@ -162,2 +170,2 @@
+@@ -162,2 +172,2 @@
 - public void onDisplayAdded(int id){if(stage!=null)panels();}
 - public void onDisplayRemoved(int id){if(stage!=null)panels();}
 + public void onDisplayAdded(int id){if(stage!=null||launcher!=null)panels();}
 + public void onDisplayRemoved(int id){if(stage!=null||launcher!=null)panels();}
-@@ -165 +173 @@
+@@ -165 +175 @@
 -  if(stage==null)return;
 +  if(stage==null&&launcher==null)return;
-@@ -173 +181,2 @@
+@@ -173 +183,2 @@
 -  launcher=new Launcher();launcher.note=note;setContentView(launcher);hide(getWindow());
 +  if(!note.isEmpty())introduced=true;
 +  launcher=new Launcher();launcher.note=note;setContentView(launcher);hide(getWindow());panels();
-@@ -190,27 +199,10 @@
+@@ -190,27 +201,10 @@
 - void unpack(InputStream src)throws IOException{
 -  File temp=new File(home,"staging");clear(temp);temp.mkdirs();
 -  try{
@@ -87,9 +92,9 @@
 +     if(++count>64)throw new IOException("Select the USA cartridge ZIP");
 +     if(!entry.getName().toLowerCase(Locale.ROOT).endsWith(".nes")||entry.isDirectory())continue;
 +     copy(z,target,131088);found=true;break;
-@@ -217,0 +210 @@
+@@ -217,0 +212 @@
 +    if(!found)throw new IOException("Choose the USA ROM ZIP, not the artwork pack.");
-@@ -219,6 +212,2 @@
+@@ -219,6 +214,2 @@
 -  }
 -  if(nested!=null){
 -   File inner=new File(temp,"inner");inner.mkdirs();
@@ -98,19 +103,19 @@
 -  return pack;
 +  }else copy(src,target,131088);
 +  if(!digest(target).equals("ECF39EC5A33E6A6F832F03E8FFC61C5D53F4F90B"))throw new IOException("Please select the original USA Metroid cartridge.");
-@@ -232,3 +221,2 @@
+@@ -232,3 +223,2 @@
 -    if(type==1){
 -     File t=new File(home,"import.tmp");copy(src,t,8388608);
 -     try(DataInputStream d=new DataInputStream(new FileInputStream(t))){if(t.length()<16400||d.readInt()!=0x4e45531a)throw new IOException("Expected an iNES .nes file");}
 +    if(type==1||type==6){
 +     File t=new File(home,"import.tmp");cartridge(src,t);
-@@ -246,5 +233,0 @@
+@@ -246,5 +235,0 @@
 -    }else{
 -     unpack(src);
 -     PackArt updated=new PackArt();
 -     runOnUiThread(()->{graphics=updated;introduced=updated.planet==null;menu("HD pack installed. Press Start to continue.");});
 -     return;
-@@ -252,2 +235,6 @@
+@@ -252,2 +237,6 @@
 -    runOnUiThread(()->menu("ROM imported."));
 -   }catch(Exception e){runOnUiThread(()->menu("Import failed • "+e.getMessage()));}
 +    runOnUiThread(()->{
@@ -119,7 +124,7 @@
 +     if(type==6)launch();else menu("Cartridge ready. Press START to play.");
 +    });
 +   }catch(Exception e){runOnUiThread(()->{if(!isDestroyed())menu("Import failed • "+e.getMessage());});}
-@@ -261,10 +248,3 @@
+@@ -261,10 +250,3 @@
 - void launch(boolean test){
 -  launcher=null;capture=-1;underruns=0;probe=test;run=test?new File(home,"diagnostic"):home;
 -  if(test)try{
@@ -133,25 +138,25 @@
 + void launch(){
 +  launcher=null;capture=-1;underruns=0;run=home;
 +  starting=true;nav.clear();quit=paused=false;pad=stick=command=0;px=py=-1;seen.clear();data=new int[137];message="";until=0;
-@@ -272 +252 @@
+@@ -272 +254 @@
 -  wideOutput=false;SurfaceView v=gameView=new SurfaceView(this);v.getHolder().addCallback(new SurfaceHolder.Callback(){
 +  wideOutput=true;SurfaceView v=gameView=new SurfaceView(this);v.getHolder().addCallback(new SurfaceHolder.Callback(){
-@@ -281 +261 @@
+@@ -281 +263 @@
 -  panels();worker=new Thread(this::play,"NES");worker.start();
 +  panels();worker=new Thread(null,this::play,"HDS-Recomp",8L*1024*1024);worker.start();
-@@ -284 +264 @@
+@@ -284 +266 @@
 -  capture=-1;dismiss();if(board!=null&&board.getParent()==stage)stage.removeView(board);
 +  capture=-1;dismiss();if(stage!=null&&board!=null&&board.getParent()==stage)stage.removeView(board);
-@@ -290 +270 @@
+@@ -290 +272 @@
 -    board=new Board(second.getContext());second.setContentView(board);second.show();hide(second.getWindow());return;
 +    board=stage==null?new Dock(second.getContext()):new Board(second.getContext());second.setContentView(board);second.show();hide(second.getWindow());return;
-@@ -292,0 +273 @@
+@@ -292,0 +275 @@
 +  if(stage==null){board=null;return;}
-@@ -299,2 +280 @@
+@@ -299,2 +282 @@
 -  boolean out=v[7]==684&&v[8]==480;if(wideOutput!=out){wideOutput=out;fitGame();}
 -  if(data[7]==0&&v[7]>0&&v[7]<=256&&new File(run,"HdPacks/Game/hires.txt").exists())flash("Standard resolution • check pack");
 +  boolean out=(v[7]==426&&v[8]==240)||(v[7]==852&&v[8]==480);if(wideOutput!=out){wideOutput=out;fitGame();}
-@@ -325,26 +305,14 @@
+@@ -325,26 +307,14 @@
 -   File hd=new File(run,"HdPacks/Game/hires.txt");
 -   String hash=digest(new File(run,"Game.nes"));
 -   profile=hash+"-"+(hd.exists()?digest(hd):"stock");
@@ -192,42 +197,51 @@
 +   int rate=openCore(run.getAbsolutePath(),profile);
 +   if(rate<=0)throw new IOException("Recomp startup failed. Reimport the USA cartridge.");
 +   loaded=true;
-@@ -374,2 +342,2 @@
+@@ -374,2 +344,2 @@
 -     checkpoint((hasPack?"HD":"NES")+(tick==0?" first frame":" after "+tick+" frames"));
 -    int[] v=tick++%4==0?new int[137]:null;int n=frame(pad|stick,buf,v,wideMode&&hasPack&&!probe);
 +     checkpoint("Recomp"+(tick==0?" first frame":" after "+tick+" frames"));
-+    int[] v=tick++%4==0?new int[137]:null;int n=frame(pad|stick,buf,v,textures);
-@@ -518 +486 @@
++    int[] v=tick++%4==0?new int[137]:null;int n=frame(pad|stick,buf,v,textures,effects);
+@@ -518 +488 @@
 -   caption(c,paused?"PAUSED":probe?"DIAGNOSTIC":px<0?"STANDBY":nav.region(region),400,30,21,260);
 +   caption(c,paused?"PAUSED":px<0?"STANDBY":nav.region(region),400,30,21,260);
-@@ -632 +600 @@
+@@ -632 +602 @@
 -   if(starting){text(c,hasPack?"Preparing HD graphics…":"Loading cartridge…",400,300,23,ice);postInvalidateDelayed(200);return;}
 +   if(starting){text(c,"Starting widescreen…",400,300,23,ice);postInvalidateDelayed(200);return;}
-@@ -637 +605 @@
+@@ -637 +607 @@
 -    String status=probe?"DIAGNOSTIC":!hasPack?"STANDARD NES":data[134]!=0?"HD GRAPHICS ACTIVE":"HD LOADED • WAITING FOR ART";
 +    String status="ARM64   /   RECOMP";
-@@ -639 +607 @@
+@@ -639 +609 @@
 -    text(c,hasPack?hdSummary:"Metroid HDS 0.11",400,130,17,WHITE);
-+    text(c,"Metroid HDS   /   2.0 alpha 4",400,130,17,WHITE);
-@@ -643,5 +611,2 @@
++    text(c,"2.0 alpha 5   •   Wide frames "+data[136]+"   •   Audio underruns "+underruns,400,130,17,WHITE);
+@@ -643,6 +613,6 @@
 -    String wideLabel=!wideMode?"4:3   /   Original":probe||!hasPack?"16:9   /   HD required":
 -      data[135]==6?"16:9   /   Door scroll":data[135]==4?"16:9   /   Wide active":data[135]==5?"16:9   /   Side walls":data[135]==3?"16:9   /   Aligning":
 -      data[135]==1?"16:9   /   Pack unsupported":"16:9   /   Centre only";
 -    key(c,wideLabel,24,392,752,56,wideMode);
 -    text(c,"Edge sprite frames   "+data[136]+"   •   Audio underruns   "+underruns,400,479,18,ice);
+-    text(c,"One manual slot • Save before leaving",400,511,18,MUTED);
 +    key(c,textures?"16:9   /   HD textures":"16:9   /   NES graphics",24,392,752,56,textures);
-+    text(c,"Wide frames   "+data[136]+"   •   Audio underruns   "+underruns,400,479,18,ice);
-@@ -714 +679 @@
++    for(int j=0;j<3;j++){
++     boolean enabled=textures&&(effects&(1<<j))!=0;
++     String label=j==0?"Lighting":j==1?"Particles":"Shake";
++     key(c,label+(textures?(enabled?"   ON":"   OFF"):"   /   HD"),24+j*254,464,244,56,enabled);
++    }
+@@ -714 +684 @@
 -    text(c,"Import HD ZIP",400,298,18,TEAL);
 +    text(c,"Choose artwork",400,298,18,TEAL);
-@@ -768,0 +734 @@
+@@ -768,0 +739,5 @@
++      if(y>=464&&y<=520&&x>=24&&x<776&&(x-24)%254<244){
++       if(!textures)flash("Enable HD textures to use effects");
++       else{effects^=1<<((int)(x-24)/254);getSharedPreferences("controller",0).edit().putInt("effects",effects).apply();}
++      }
 +      if(y>=392&&y<=448){textures=!textures;getSharedPreferences("controller",0).edit().putBoolean("textures",textures).apply();}
-@@ -774,4 +739,0 @@
+@@ -774,4 +748,0 @@
 -      if(x>=24&&x<=776&&y>=392&&y<=448){
 -       wideMode=!wideMode;getSharedPreferences("controller",0).edit().putBoolean("wide9",wideMode).apply();
 -       if(paused)flash("Resume to change display");
 -      }
-@@ -783,0 +746,42 @@
+@@ -783,0 +755,42 @@
 + class Dock extends Board {
 +  float k,l,t;
 +  Dock(Context ctx){super(ctx);}
@@ -270,21 +284,21 @@
 +   a.invalidate();invalidate();return true;
 +  }
 + }
-@@ -785 +789 @@
+@@ -785 +798 @@
 -  final boolean rom=new File(home,"Game.nes").isFile(),pack=new File(home,"HdPacks/Game/hires.txt").isFile();
 +  final boolean rom=new File(home,"Game.nes").isFile();
-@@ -788,2 +792,2 @@
+@@ -788,2 +801,2 @@
 -  final String[] options={rom?(pack?"Start HD":"Start NES"):"Select cartridge","Import NES","Import HD ZIP","System",pack&&rom?"Play without HD":"Setup guide","Title screen"};
 -  final String[] system={"Controls","Artwork","Test displays","Back"};
 +  final String[] options={"Start Game",rom?"Change cartridge":"Import NES or ZIP","System","Setup guide","Title screen"};
 +  final String[] system={"Controls","Artwork","Back"};
-@@ -810 +814 @@
+@@ -810 +823 @@
 -    if(i==0)change(4);else if(i==1)change(3);else if(i==2)launch(true);else back();
 +    if(i==0)change(4);else if(i==1)change(3);else back();
-@@ -812 +816 @@
+@@ -812 +825 @@
 -    case 0:if(rom){plain=false;launch(false);}else pick(1);break;
 +    case 0:if(rom)launch();else pick(6);break;
-@@ -814,4 +818,3 @@
+@@ -814,4 +827,3 @@
 -    case 2:pick(2);break;
 -    case 3:change(2);break;
 -    case 4:if(pack&&rom){plain=true;launch(false);}else note="Select your US .nes file, then the HD ZIP containing hires.txt.";break;
@@ -292,16 +306,16 @@
 +    case 2:change(2);break;
 +    case 3:note="Start Game opens your USA .nes or ZIP and plays it immediately. Switch HD or NES graphics in System.";break;
 +    case 4:change(0);break;
-@@ -823,0 +827 @@
+@@ -823,0 +836 @@
 +   if(code==108&&page<=1){if(page==0)change(1);choose(0);return true;}
-@@ -905 +909 @@
+@@ -905 +918 @@
 -    text(c,note.isEmpty()?"M E T R O I D   H D S       /       0.11       •       A Y N   T H O R":note,640,698,18,ice);
-+    text(c,note.isEmpty()?"M E T R O I D   H D S       /       2.0   ALPHA   4       •       A Y N   T H O R":note,640,698,18,ice);
-@@ -919,2 +923,2 @@
++    text(c,note.isEmpty()?"M E T R O I D   H D S       /       2.0   ALPHA   5       •       A Y N   T H O R":note,640,698,18,ice);
+@@ -919,2 +932,2 @@
 -    text(c,rom?"CARTRIDGE   /   READY":"CARTRIDGE   /   EMPTY",330,431,21,rom?ice:MUTED);
 -    text(c,pack?"HD PACK   /   INSTALLED":"HD PACK   /   EMPTY",330,479,21,pack?ice:MUTED);
 +    text(c,rom?"CARTRIDGE   /   READY":"START GAME   /   CHOOSE ROM",330,431,21,rom?ice:MUTED);
 +    text(c,"16:9   /   ARM64 RECOMP",330,479,21,ice);
-@@ -933 +937 @@
+@@ -933 +946 @@
 -   String msg=note.isEmpty()?page==3?hints[index]:"D-pad   Navigate           A   Select           B   Back":note;
 +   String msg=note.isEmpty()?page==1&&!rom&&index==0?"Start Game   /   Choose Metroid (USA).zip or the original .nes to start playing.":page==3?hints[index]:"D-pad   Navigate           A   Select           B   Back":note;
