@@ -1,4 +1,4 @@
-# HDS Recomp 2.0 alpha 1
+# HDS Recomp 2.0 alpha 2
 
 Android ARM64 port using the cycle recompiler, upstream widescreen renderer and expanded actors. The Android host presents the top screen through ANativeWindow and feeds CPU and cartridge RAM to the existing Thor progress display. System switches between the 426×240 renderer and an experimental 852×480 texture pass. Quick saves use a separate slot and app ID from 0.11.
 
@@ -17,6 +17,10 @@ bash ../recomp/compile.sh host && bash ../recomp/link.sh host && ./testgame
 bash ../recomp/compile.sh arm && bash ../recomp/link.sh arm && bash ../recomp/apk.sh
 ```
 
-The desktop smoke test runs two scripted boots, switches graphics, checks audio and exercises a save and load. The signed HDS-Recomp-2.0-alpha1.apk installs as uk.thor.hdsrecomp. Select the same USA cartridge or its ZIP on first launch. Use System to save manually before quitting.
+The desktop smoke test runs two scripted boots, switches graphics, checks audio and exercises a save and load. The signed HDS-Recomp-2.0-alpha2.apk installs as uk.thor.hdsrecomp. Select the same USA cartridge or its ZIP on first launch. Use System to save manually before quitting.
 
 Keep tmp20 private, including the APK, extracted artwork, snapshots and generated code. See NOTICE.txt and the upstream licences included by apk.sh. Rebuild from a fresh work directory after changing headers or build flags.
+
+### Launcher in Alpha 2
+
+Press the Thor START button from the title screen or tap Start Game on the lower screen. On first use, select the USA ZIP or .nes in the Android picker. Successful validation starts the game. Import NES or ZIP is a separate option that returns to the menu after import. Change cartridge only replaces an installed cartridge after validation. The lower display switches to the game panel on launch and returns to menu controls on exit.
