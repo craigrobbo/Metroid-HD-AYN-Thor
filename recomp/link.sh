@@ -2,6 +2,7 @@
 set -eu
 out=$1
 engine=engine.c
+if [[ $out == shaft ]];then engine=shaft_test.c; out=host;fi
 if [[ $out == media ]];then engine=media_test.c; out=host;fi
 if [[ $out == fx ]];then engine=fx_smoke.c; out=host;fi
 if [[ $out == arm ]]; then

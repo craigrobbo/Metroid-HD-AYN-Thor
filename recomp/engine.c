@@ -118,7 +118,7 @@ JNIEXPORT jint JNICALL API(openCore)(JNIEnv* env,jclass cls,jstring root,jstring
  snprintf(path,sizeof path,"%s/Game.nes",dir);
  snprintf(slotpath,sizeof slotpath,"%s/recomp-usa.state",dir);
  char texturepath[1024];
- snprintf(texturepath,sizeof texturepath,"%s/textures-v4.bin",dir);
+ snprintf(texturepath,sizeof texturepath,"%s/textures-v5.bin",dir);
  hd_load(texturepath);
  snprintf(texturepath,sizeof texturepath,"%s/media11.bin",dir);media_open(texturepath);
  (*env)->ReleaseStringUTFChars(env,root,dir);

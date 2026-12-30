@@ -410,13 +410,13 @@
 -    hdSummary=h[0]+"×   /   "+h[1]+" sheets   /   "+h[2]+" tiles"+(h[4]==1?"   /   Patched":"")+(h[3]>0?"   /   Paths fixed "+h[3]:"");
 -   }
 +   profile="recomp-usa";
-+   File tex=new File(run,"textures-v4.bin");
-+   if(tex.length()!=72628076L){
++   File tex=new File(run,"textures-v5.bin");
++   if(tex.length()!=72701804L){
 +    File temp=new File(run,"textures.tmp");
 +    try(InputStream src=getAssets().open("textures.bin")){
 +     copy(src,temp,128L*1024*1024);
 +     if(!temp.renameTo(tex))temp.delete();
-+     if(tex.length()==72628076L){new File(run,"textures-v1.bin").delete();new File(run,"textures-v2.bin").delete();new File(run,"textures-v3.bin").delete();}
++     if(tex.length()==72701804L){new File(run,"textures-v1.bin").delete();new File(run,"textures-v2.bin").delete();new File(run,"textures-v3.bin").delete();new File(run,"textures-v4.bin").delete();}
 +    }catch(IOException e){temp.delete();}
 +   }
 +   File media=new File(run,"media11.bin");
@@ -879,7 +879,7 @@
 +    key(c,!textures?"NES / HD OFF":packAudio?"HD AUDIO":"NES AUDIO",253,452,271,54,textures&&packAudio);
 +    key(c,"RESET AUDIO",543,452,242,54,false);
 +   }else{
-+    setting(c,0,"VERSION","ALPHA 11",false);
++    setting(c,0,"VERSION","ALPHA 12",false);
 +    setting(c,1,"UNDERRUNS",""+underruns,false);
 +    setting(c,2,"OUTPUT",data[7]+" X "+data[8],false);
 +    setting(c,3,"WIDE FRAMES",""+data[136],false);

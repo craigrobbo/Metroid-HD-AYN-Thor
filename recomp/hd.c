@@ -30,7 +30,7 @@ void hd_load(const char *path){
  const uint32_t *p=mmap(NULL,st.st_size,PROT_READ,MAP_PRIVATE,f,0);close(f);
  if(p==MAP_FAILED)return;
  unsigned count=p[1],images=p[2];
- if(memcmp(p,"HDS3",4)||count>65535||images>60000||12+count*sizeof(Entry)+images*1024+6*PANEL*4+4*800*640*4!=st.st_size){
+ if(memcmp(p,"HDS4",4)||count>65535||images>60000||12+count*sizeof(Entry)+images*1024+6*PANEL*4+4*800*640*4+4*8*24*24*4!=st.st_size){
   munmap((void*)p,st.st_size);return;
  }
  table=(const Entry*)(p+3);tiles=(const uint32_t*)(table+count);
@@ -87,7 +87,11 @@ void hd_begin(int ox,int oy,int width){
  if(!hd_on||!table||width!=426||area>4)return;
  hd_ready=1;camera_x=ox;nhud=0;
  memset(lookup,0,sizeof lookup);
- int panel=area==0&&g_ram[0x50]>=8?5:area;
+ // MapPosX can point at the other streaming cell when reversing.
+ // Use the displayed camera and the actual blue/gold transition room.
+ int column=(ox+128)/256;
+ int gold=column>12||(column==12&&(oy+120)/240==7&&g_ppu_pal[13]==0x28);
+ int panel=area==0&&gold?5:area;
  sx=((ox-85)%768+768)%768;sy=(oy%720+720)%720;
  const uint32_t *src=wall+PANEL*panel;
  for(int y=0;y<480;y++){
@@ -125,6 +129,7 @@ void hd_sprite(int x,int y,int row,int t,int attr,int hud,int native_x,const uin
 #endif
  for(int i=0;i<8;i++){
   int px=x+i;
+  if(!hud&&!(g_ram[0x49]&2)&&(unsigned)(native_x+i)>=256)continue;
   if(px<0||px>=426||((attr&32)&&opaque&&opaque[y*426+px]))continue;
   if(!hud&&native_x+i>=0&&native_x+i<8&&!(g_ppumask&4))continue;
   int bit=(attr&64)?i:7-i,v=((lo>>bit)&1)|(((hi>>bit)&1)<<1);
@@ -146,6 +151,29 @@ void hd_pose(int x,int y,int flip,int row,int pal,int behind,const uint8_t *opaq
  size_t size=0;const uint8_t *ram=cyc_cart_ram(&size);
  int suit=(ram&&size>0x878&&(ram[0x878]&32))?2:0;
  if(g_ppu_pal[18+4*pal]==0x2c)suit++;
+ if(row==12){
+  y+=flip?-2:2;
+  static int phase,prev_x,direction;
+  static uint64_t prior;
+  int wx=camera_x+x-85;
+  if(prior+1!=cyc_ring_frame||abs(wx-prev_x)>8){phase=0;direction=1;}
+  else if(prior!=cyc_ring_frame){
+   int dx=wx-prev_x;
+   if(dx)direction=dx>0?1:-1;
+   phase=(phase+256-(dx?dx*4:direction))%64;
+  }
+  prev_x=wx;prior=cyc_ring_frame;
+  const uint32_t *src=wall+6*PANEL+4*800*640+(suit*8+phase/8)*24*24;
+  fx_player(2*x+16,2*y+20);
+  for(int j=0;j<24;j++)for(int i=0;i<24;i++){
+   int px=2*x+4+i,py=2*y+8+j;
+   if((unsigned)px>=852||(unsigned)py>=480)continue;
+   if(behind&&opaque[(py/2)*426+px/2])continue;
+   uint32_t *dst=hd_pixels+py*852+px;
+   *dst=blend(*dst,src[j*24+i]);
+  }
+  return;
+ }
  // The standing and airborne strips have 16 extra texels of padding
  // behind the muzzle. Keep the body centred over the same world point.
  fx_player(2*x+32,2*y+32);

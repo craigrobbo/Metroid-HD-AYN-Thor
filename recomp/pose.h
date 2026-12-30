@@ -4,6 +4,8 @@ static int pose_x,pose_y,pose_flip,pose_row,pose_anchor,pose_palette;
 static int pose_part(const Sprite *s){
  if(pose_anchor<0||s->hud||(s->attr&3)!=pose_palette)return 0;
  int dx=s->x-pose_x,dy=s->y-pose_y,t=s->tile;
+ if(pose_row==12)return (dx==0||dx==8)&&(dy==0||dy==8)&&
+  (t==0x50||t==0x51||t==0x60||t==0x61);
  // The cannon is deliberately off the 8-pixel body grid. The atlas
  // already contains it. Do not absorb independent beam/projectile tiles.
  if(t==0x17)return dy==8&&dx>=2&&dx<=22;
@@ -16,6 +18,31 @@ static int pose_part(const Sprite *s){
 static void choose_pose(const Sprite *a,int count,int tall){
  pose_anchor=-1;
  if(!hd_ready||tall)return;
+ // The original game rotates the four quadrants via OAM flips. Infer
+ // the box once, then draw one complete frame with a fixed floor line.
+ pose_row=-1;
+ if(g_ram[0x301]==8||g_ram[0x300]==3){
+  for(int i=0;i<count;i++){
+   const Sprite *b=a+i;
+   if(b->hud||b->tile!=0x50)continue;
+   int flags=b->attr;
+   int x=b->x-((flags&64)?8:0),y=b->y-((flags&128)?8:0);
+   unsigned mask=0;
+   for(int j=0;j<count;j++){
+    const Sprite *u=a+j;
+    if(u->hud||u->attr!=flags)continue;
+    int dx=u->x-x,dy=u->y-y;
+    if((dx!=0&&dx!=8)||(dy!=0&&dy!=8))continue;
+    int q=((dy>>2)|(dx>>3))^(flags>>6);
+    if(u->tile==0x50+(q&1)+((q&2)<<3))mask|=1u<<q;
+   }
+   if(mask==15){
+    // The cartridge shifts the box two pixels either side of centre on Y flips.
+    pose_anchor=i;pose_x=x;pose_y=y;pose_row=12;pose_flip=flags&128;pose_palette=flags&3;
+    return;
+   }
+  }
+ }
  for(int i=0;i<count;i++){
   int t=a[i].tile;
   if(a[i].hud||(t!=0&&t!=2&&t!=5&&t!=9&&t!=13&&t!=0x79))continue;

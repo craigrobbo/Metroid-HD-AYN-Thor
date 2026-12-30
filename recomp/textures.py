@@ -65,7 +65,7 @@ for t in range(0x13,0x17):
  chosen.setdefault(key,(0,{k:(47,x-16+dx*16,y+dy*16) for k,(_,x,y) in source.items()}))
 assets=Path('assets');assets.mkdir(exist_ok=True)
 with (assets/'textures.bin').open('wb') as fp:
- fp.write(b'HDS3')
+ fp.write(b'HDS4')
  entries=[]
  for key,(_,frames) in chosen.items():
   period=next(iter(frames))[0]
@@ -101,3 +101,12 @@ with (assets/'textures.bin').open('wb') as fp:
   # Upward aim includes an extra row above the helmet.
   for y in (528,688):
    fp.write(pose_bytes(im.crop((0,y,640,y+80))))
+ # The patch supplies a third sprite row for the Morph Ball. The unpatched
+ # game only draws two. Extract complete frames and register the bottom edge.
+ for sheet in (2,26,29,30):
+  im=read(images[sheet])
+  for x in range(0,256,32):
+   frame=im.crop((x,2496,x+32,2544))
+   ball=frame.crop(frame.getbbox())
+   assert ball.size==(24,24)
+   fp.write(pose_bytes(ball))

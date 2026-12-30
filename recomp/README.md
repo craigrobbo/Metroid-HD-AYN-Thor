@@ -1,4 +1,4 @@
-# HDS Recomp 2.0 alpha 11
+# HDS Recomp 2.0 alpha 12
 
 Android ARM64 port using the cycle recompiler, upstream widescreen renderer and expanded actors. The Android host presents the top screen through ANativeWindow and feeds CPU and cartridge RAM to the existing Thor progress display. System switches between the 426×240 renderer and an experimental 852×480 texture pass. Quick saves use a separate slot and app ID from 0.11.
 
@@ -78,3 +78,9 @@ Enable HD textures and System → Audio → HD Audio for local pack playback. Th
 Quick Save now commits the game, terrain and discovery data together. Older quick saves remain readable until the first new save takes precedence. Terrain encoding runs on a separate worker. Loading refreshes the paused HUD and replaces exploration history.
 
 From tmp20 run bash ../recomp/link.sh media followed by ./testgame and ./testgame long to check pack decoding, cue changes, state restoration and the idle title loop. Keep assets and builds private.
+
+### Alpha 12
+
+Vertical scrolling limits terrain and non-HUD actors to the shaft column. HD keeps the ambient backdrop in the margins. Horizontal rooms retain the expanded view. Brinstar uses the displayed camera and transition palette to select a backdrop. The Morph Ball uses eight complete frames per suit/weapon combination, aligned at the floor. Regenerate textures.bin and recompile both widescreen units after upgrading.
+
+The host shaft test forces vertical scroll on a live gameplay frame and checks both graphics modes. It also changes the streaming cell and facing direction with a fixed camera. Real door transitions still need device testing.

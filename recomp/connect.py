@@ -30,3 +30,26 @@ new="""        int px=s_cells.cell_x[current]*256+(sx&255);
         origin_y=horiz?py:hds_scroll(origin_y,py,480);"""
 assert s.count(old)==1
 p.write_text('#include "scroll.h"\n'+s.replace(old,new))
+
+# Vertical shafts have one playable column. Adjacent world-map entries
+# can be completely unrelated rooms, including their resident doors.
+p=Path('metroid_ws_render.c')
+s=p.read_text()
+old='            src = cell_source(cx, cy, rx >> 3, ty,'
+assert s.count(old)==1
+p.write_text(s.replace(old,'''            int side = ox < native_x0 || ox >= native_x0 + 256;
+            src = (!horiz && side) ? NULL : cell_source(cx, cy, rx >> 3, ty,'''))
+p=Path('metroid_ws_actors.c')
+s=p.read_text()
+old='    choose_pose(present,present_count,tall);'
+assert s.count(old)==1
+s=s.replace(old,old+'''
+    int shaft=!(g_ram[MET_ScrollDir]&2);''')
+old='        int base=tall?((s->tile&1)?0x1000:0):((g_ppuctrl&8)?0x1000:0);'
+assert s.count(old)==1
+s=s.replace(old,'''        if(shaft&&!s->hud&&(s->x>=256||s->x<=-8))continue;
+'''+old)
+old='                if(!s->hud && s->x+col>=0'
+assert s.count(old)==1
+p.write_text(s.replace(old,'''                if(shaft&&!s->hud&&(unsigned)(s->x+col)>=256)continue;
+'''+old))
