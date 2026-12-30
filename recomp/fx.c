@@ -30,19 +30,33 @@ static inline void add(int x,int y,int rgb,int a){
  int b=(c&255)+((rgb&255)*a>>8);
  *d=0xff000000u|(clamp(r,255)<<16)|(clamp(g,255)<<8)|clamp(b,255);
 }
-// Squared falloff with a brighter response on solid, textured surfaces.
-static void glow(int x,int y,int r,int c,int energy){
+// Soft screen blend. Dark cavities reflect little light and each colour
+// channel only uses its remaining headroom, preserving the HD highlights.
+static inline void bounce(int x,int y,int c,int energy){
+ if(energy<=0)return;
+ uint32_t *dst=hd_pixels+y*W+x,pixel=*dst;
+ int r=(pixel>>16)&255,g=(pixel>>8)&255,b=pixel&255;
+ int luma=(r+2*g+b)>>2;
+ int a=(clamp(energy,220)*(24+clamp(luma*2,200)))>>8;
+ r+=((255-r)*(c>>16)*a+32768)>>16;
+ g+=((255-g)*((c>>8)&255)*a+32768)>>16;
+ b+=((255-b)*(c&255)*a+32768)>>16;
+ *dst=0xff000000u|(r<<16)|(g<<8)|b;
+}
+// A vertical segment with round ends. Point lights use a zero length.
+static void spill(int x,int y,int length,int r,int c,int energy){
  int rr=r*r;
- for(int j=clamp(y-r,H);j<clamp(y+r+1,H);j++){
-  int dy=j-y,q=rr-dy*dy;
+ for(int j=clamp(y-r,H);j<clamp(y+length+r+1,H);j++){
+  int dy=j-y-clamp(j-y,length),q=rr-dy*dy;
   for(int i=clamp(x-r,W);i<clamp(x+r+1,W);i++){
    int dx=i-x,v=q-dx*dx;if(v<=0)continue;
    int a=v*256/rr;
-   unsigned col=hd_pixels[j*W+i];
-   int response=144+clamp(((col>>8)&255)+(col&255),192);
-   add(i,j,c,((a*a>>8)*energy*response)>>16);
+   bounce(i,j,c,(a*a*energy)>>16);
   }
  }
+}
+static void glow(int x,int y,int r,int c,int energy){
+ spill(x,y,0,r,c,energy);
 }
 static void lamp(int x,int y,int r,int c){
  if((fx_options&LIGHT)&&nlamp<24&&x>=-r&&x<W+r&&y>=-r&&y<H+r)
@@ -89,31 +103,24 @@ static int pulse(int phase,int span){
 void fx_room(void){
  if(!(fx_options&ROOM))return;
  int tint=hues[zone];
- // Two offset pools of indirect light, scrolling with the room geometry.
- int x0=wrap(-camx+130,620)-310;
- for(int x=x0;x<W+300;x+=620)glow(x,70,310,tint,30);
  for(int n=0;n<count;n++){
   int x=fixtures[n].x,y=fixtures[n].y,k=fixtures[n].type;
-  int a=pulse((x+camx)/3+y+camy,64);
+  int a=pulse((x+camx)/3+y+camy,64)/6;
   if(k==1){
-   glow(x+16,y+9,80,0x3274ff,76+a);
    for(int u=8;u<=24;u+=16){
-    glow(x+u,y+8,15,0xff3819,125+2*a);
-    for(int j=0;j<3;j++)for(int i=-2;i<=2;i++)add(x+u+i,y+7+j,0xff9044,120+a);
+    glow(x+u,y+8,12,0xff683a,34+a);
+    add(x+u,y+8,0xff9044,52+a);
    }
   }else if(k==2){
-   glow(x+16,y+16,54,0x009aff,35+a);
-   glow(x+16,y+16,14,0x34caff,75+2*a);
-   for(int i=-5;i<5;i++)add(x+16+i,y+15,0x60efff,95+a);
+   glow(x+16,y+16,44,0x50b8ff,24+a);
+   glow(x+16,y+16,12,0x78cfff,29+a);
+  }else if(k==5){
+   glow(x+16,y+21,64,0xff7135,28+a);
+   for(int u=9;u<=23;u+=14)glow(x+u,y+17,11,0xff9847,36+a);
   }else{
-   if(k==5){
-    glow(x+16,y+21,105,0xff3f08,88+a);
-    for(int u=9;u<=23;u+=14)glow(x+u,y+17,13,0xff7c11,150+a);
-    continue;
-   }
-   int c=k==6?0xff147a:k==4?0xff5522:tint;
-   glow(x+16,y+16,62,c,30+a);
-   glow(x+16,y+16,16,c,80+a);
+   int c=k==6?0xff6489:k==4?0xff7540:tint;
+   glow(x+16,y+16,48,c,21+a);
+   glow(x+16,y+16,14,c,26+a);
   }
  }
  // A continuous band follows the upper edge of each visible liquid span.
@@ -122,23 +129,24 @@ void fx_room(void){
   int start=x,y=fluid[x],c=pools[zone];
   while(x<W&&fluid[x]==y)x++;
   int end=x;
-  for(int i=clamp(start-100,W);i<clamp(end+100,W);i++){
-   int dx=i<start?start-i:i>=end?i-end:0;
-   int wave=pulse((i+camx)/3,36);
-   for(int j=clamp(y-128,H);j<clamp(y+74,H);j++){
-    int dy=abs(j-y),d=dy+dx;
-    if(d>=128)continue;
-    int a=128-d;
-    add(i,j,c,(a*a*(125+wave))>>14);
-    if(d<16)add(i,j,0xffbe4e,(16-d)*6);
+  for(int i=clamp(start-80,W);i<clamp(end+80,W);i++){
+   int dx=i<start?start-i:i>=end?i-end+1:0;
+   int wave=pulse((i+camx)/3,36)/3;
+   for(int j=clamp(y-80,H);j<clamp(y+32,H);j++){
+    int dy=j>y?(j-y)*2:y-j;
+    int d=6400-dy*dy-dx*dx;
+    if(d<=0)continue;
+    int a=d/25;
+    bounce(i,j,c,(a*a*(54+wave))>>16);
+    if(dy+dx<9)bounce(i,j,0xffae54,(9-dy-dx)*4);
    }
   }
   if(fx_options&SPARKS)for(int i=start;i<end;i++){
    int u=i+camx;
-   if(wrap(u,23))continue;
+   if(wrap(u,37))continue;
    int t=wrap(clockfx+u*13,92),v=y-t;
    int px=i+pulse(u,14)-7;
-   add(px,v,0xffdf77,240-t*2);add(px,v+1,c,220-t*2);
+   add(px,v,0xffdf77,144-t*2);add(px,v+1,c,118-t*2);
    glow(px,v,8,c,90-t);
   }
  }
@@ -154,20 +162,18 @@ void fx_begin(int ox,int oy,int area){
   int t=clockfx+i*151,hot=area==1||area==4,k=i%3+1;
   int u=wrap(97*i+i*i*13-camx*k/4+t/11,896)-22;
   int v=wrap(173*i+i*i*7-camy*k/4-t/(hot?3:8),512)-16;
-  int a=56+abs((t%180)-90),c=hot?0xff6620:0x62ccff;
+  int a=26+abs((t%180)-90)/2,c=hot?0xff6620:0x62ccff;
   add(u,v,c,a);add(u,v+1,c,a/2);
   if(i%3==0){add(u+1,v,c,a);add(u+1,v+1,c,a/2);glow(u,v,9,c,a/2);}
  }
 }
-void fx_player(int x,int y){lamp(x,y,102,0x134765);}
+void fx_player(int x,int y){lamp(x,y,82,0x224566);}
 void fx_sprite(int x,int y,int t,int attr){
  x=2*x+8;y=2*y+8;
  if((fx_options&ROOM)&&(t==0x0f||t==0x6a)&&!(attr&128)){
   int blue=(attr&3)==1;
   int c=blue?0x16a5ff:((attr&3)==2?0xffae24:0xff2637);
-  int a=55+pulse(0,36);
-  for(int j=0;j<3;j++)glow(x,y+8+j*32,83,c,a/2);
-  for(int j=0;j<6;j++)glow(x,y+16*j,22,c,a);
+  spill(x,y,80,64,c,46+pulse(0,48)/4);
  }
  if(t==0x7d)lamp(x+8,y+8,70+abs(clockfx%48-24)/2,0x218aff);
  if(t==0x30)lamp(x,y,53,0xffa032);
@@ -218,7 +224,7 @@ static void weapons(void){
 }
 static void draw_blast(Blast *b){
  int x=b->x-camx,y=b->y-camy,t=b->age-1;
- if(fx_options&LIGHT)glow(x,y,146-t*3,0xff8334,(21-t)*13);
+ if(fx_options&LIGHT)glow(x,y,146-t*3,0xff8334,(21-t)*8);
  if((fx_options&SPARKS)&&t<15){
   // Pixel-stepped shock front and expanding lobes of hot gas.
   int r=10+t*4;
@@ -254,7 +260,7 @@ static void shake(void){
 }
 void fx_finish(void){
  weapons();
- for(int i=0;i<nlamp;i++)glow(lamps[i].x,lamps[i].y,lamps[i].r,lamps[i].c,170);
+ for(int i=0;i<nlamp;i++)glow(lamps[i].x,lamps[i].y,lamps[i].r,lamps[i].c,102);
  for(int i=0;i<6;i++)if(blasts[i].age)draw_blast(blasts+i);
  for(int i=0;i<MAX_P;i++)if(p[i].life){
   Spark *s=p+i;

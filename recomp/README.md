@@ -1,4 +1,4 @@
-# HDS Recomp 2.0 alpha 6
+# HDS Recomp 2.0 alpha 7
 
 Android ARM64 port using the cycle recompiler, upstream widescreen renderer and expanded actors. The Android host presents the top screen through ANativeWindow and feeds CPU and cartridge RAM to the existing Thor progress display. System switches between the 426×240 renderer and an experimental 852×480 texture pass. Quick saves use a separate slot and app ID from 0.11.
 
@@ -46,3 +46,7 @@ For the private desktop missile regression run `bash ../recomp/link.sh fx` from 
 System → Room lights controls a separate HD pass for area colour, animated fixtures, door glow and visible liquid surfaces. The existing Lighting switch controls player and projectile lighting. Particles controls the rising sparks above lava. The world pass runs before actors and the HUD. Door sprites supply the colour and position of each door light.
 
 The texture compiler now accepts four-digit tile indices, separates the Kraid and Tourian graphics banks, and maps the original Norfair stone block to the corresponding HD sheet. Rebuild textures.bin with the 2.0 pack when upgrading. The app creates textures-v4.bin on first launch. Run the desktop missile regression with argument 15 to include room lighting.
+
+### Alpha 7 lighting
+
+The HD renderer uses a surface-dependent screen blend. Dark backgrounds catch little light and bright textures retain channel headroom. Doors use one continuous light per emitting strip. Fixtures have smaller source regions and shallower pulses. The liquid edge casts a short reflection, with fewer embers. The broad overhead colour wash is gone. No texture reimport is required.
