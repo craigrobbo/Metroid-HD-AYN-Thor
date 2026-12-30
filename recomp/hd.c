@@ -298,7 +298,7 @@ static const uint8_t *field_next(int x,int y){
  if(field_zone(x,y)!=field_zone(x,y-1))return NULL;
  return met_render_room_terrain(x,y);
 }
-int hds_field(uint32_t *dst){
+int hds_field(uint32_t *dst,int fill_tiles){
  if(!field_camera||g_ram[29]||g_ram[30]!=3||!(g_ppumask&8)||g_ram[0x74]>4)return 0;
  if(field_x<0||field_y<0||field_x>=32*256||field_y>=32*240)return 0;
  int x=field_x/256,scroll=field_x%256,cy=field_y/240+1,off=field_y%240;
@@ -310,7 +310,7 @@ int hds_field(uint32_t *dst){
  int count=scroll&&x<31?2:1;
  for(int i=0;i<count;i++){
   room[i]=field_next(x+i,cy);
-  if(!room[i])floor[i]=met_render_room_terrain(x+i,cy-1);
+  if(fill_tiles&&!room[i])floor[i]=met_render_room_terrain(x+i,cy-1);
  }
  int actor_rows=room[0]&&!scroll&&!(g_ram[0x49]&2)?192:0;
  for(int j=0;j<192;j++){
@@ -332,6 +332,8 @@ int hds_field(uint32_t *dst){
     EdgeTile e=edge_tiles[ty-28][(px+(scroll&7))/8];
     if(e.valid){t=e.tile;pal=e.palette;}
    }
+   // An empty cell shows only the unshaded backdrop when fill is off.
+   if(fill&&!fill_tiles){t=255;pal=0;depth=0;}
    int light=256-depth*215/192;
    const uint32_t *art=hd_ready&&t!=255?find_tile(0,pal,t,0):NULL;
    const uint8_t *bits=g_chr_ram+base+t*16;

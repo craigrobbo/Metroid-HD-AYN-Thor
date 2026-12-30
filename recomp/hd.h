@@ -14,7 +14,7 @@ extern uint8_t shaft_rows[240];
 static inline int shaft_visible(int x,int y){
  return (unsigned)x<256 || ((unsigned)y<240 && (shaft_rows[y]&(x<0?2:1)));
 }
-int hds_field(uint32_t *dst);
+int hds_field(uint32_t *dst,int fill_tiles);
 void hds_field_actors(uint32_t *dst,int rows);
 void hds_field_sprite(uint32_t *dst,int rows,int x,int y,int tile,int attr);
 extern int field_camera;

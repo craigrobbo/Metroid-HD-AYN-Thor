@@ -31,27 +31,27 @@ int main(){
  for(int hd=0;hd<=1;hd++){
   hd_on=hd;hd_ready=0;
   hd_begin(11*256,10*240,426);
-  assert(hds_field(view)==192);
+  assert(hds_field(view,1)==192);
   unsigned distinct=0;
   for(int i=1;i<512*384;i++)distinct+=view[i]!=view[i-1];
   assert(distinct>1000);
   printf("field %d colours %u\n",hd,distinct);
   hd_begin(11*256,10*240+156,426);
-  assert(hds_field(view)==192);
+  assert(hds_field(view,1)==192);
   hd_begin(11*256,13*240+156,426);
-  assert(hds_field(view)==192);
+  assert(hds_field(view,1)==192);
   hd_begin(11*256,14*240,426);
-  assert(hds_field(view)==192);
+  assert(hds_field(view,1)==192);
   r[0x49]=2;hd_begin(11*256,10*240,426);
-  assert(hds_field(view)==192);r[0x49]=0;
+  assert(hds_field(view,1)==192);r[0x49]=0;
   // Scroll across a cell seam. A one-pixel camera step must shift the
   // existing floor by exactly two output pixels in both graphics modes.
   r[0x49]=2;
   hd_begin(3*256+127,14*240,426);
-  assert(hds_field(view)==192);
+  assert(hds_field(view,1)==192);
   memcpy(sky,view,sizeof view);
   hd_begin(3*256+128,14*240,426);
-  assert(hds_field(view)==192);
+  assert(hds_field(view,1)==192);
   // Transparent gaps show the independently scrolling HD backdrop.
   int same=0;
   for(int j=0;j<384;j++)for(int i=0;i<510;i++)
@@ -62,11 +62,23 @@ int main(){
   // A camera spanning (5,14) and (6,14) has a lower cell only on
   // the right. Compare both halves with their aligned equivalents.
   hd_begin(5*256+128,14*240,426);
-  assert(hds_field(view)==192);
+  assert(hds_field(view,1)==192);
   memcpy(sky,view,sizeof view);
+  assert(hds_field(view,0)==192);
+  int changed=0;
+  for(int j=0;j<384;j++){
+   assert(!memcmp(view+j*512+256,sky+j*512+256,256*sizeof(uint32_t)));
+   for(int i=0;i<256;i++){
+    changed+=view[j*512+i]!=sky[j*512+i];
+    if(!hd)assert(view[j*512+i]==(g_nes_palette[g_ppu_pal[0]&63]|0xff000000));
+   }
+  }
+  assert(changed>1000);
+  assert(hds_field(view,1)==192&&!memcmp(view,sky,sizeof view));
+  printf("fill toggle hd %d changed %d, room preserved, toggle restored\n",hd,changed);
   for(int side=0;side<2;side++){
    hd_begin((5+side)*256,14*240,426);
-   assert(hds_field(view)==192);
+   assert(hds_field(view,1)==192);
    int matches=0;
    for(int j=0;j<384;j++)for(int i=0;i<256;i++)
     matches+=sky[j*512+side*256+i]==view[j*512+(1-side)*256+i];
@@ -76,16 +88,16 @@ int main(){
   // Check a real lower room is the same through a horizontal camera
   // as it is through a shaft camera, even across a solid boundary.
   hd_begin(11*256,14*240,426);
-  assert(hds_field(view)==192);memcpy(sky,view,sizeof view);
+  assert(hds_field(view,1)==192);memcpy(sky,view,sizeof view);
   r[0x49]=0;hd_begin(11*256,14*240,426);
-  assert(hds_field(view)==192);assert(!memcmp(sky,view,sizeof view));
+  assert(hds_field(view,1)==192);assert(!memcmp(sky,view,sizeof view));
   r[0x49]=2;
   // Override one displayed block where no room exists below.
-  hd_begin(3*256,14*240,426);assert(hds_field(view)==192);
+  hd_begin(3*256,14*240,426);assert(hds_field(view,1)==192);
   memcpy(sky,view,sizeof view);
   uint32_t black[4]={0};
   hd_background(85,224,8,0,0,255,0,0,0,black);
-  assert(hds_field(view)==192);
+  assert(hds_field(view,1)==192);
   for(int j=0;j<384;j+=32){
    assert(memcmp(sky+j*512,view+j*512,16*sizeof(uint32_t)));
    assert(!memcmp(sky+j*512+16,view+j*512+16,496*sizeof(uint32_t)));

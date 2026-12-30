@@ -28,7 +28,7 @@
   Presentation second;
 - Board board;
 + volatile Board board;
-+ static native boolean fieldPixels(int[] frame);
++ static native boolean fieldPixels(int[] frame,boolean fillTiles);
 + boolean triggerDown;
 + long lastTrigger=-500;
 + void toggleField(){
@@ -190,11 +190,11 @@
 @@ -121,4 +257,6 @@
   int dp(int x){return (int)(getResources().getDisplayMetrics().density*x);}
   void hide(Window w){w.getDecorView().setSystemUiVisibility(5894);}
-+ volatile boolean textures=true,packAudio=true;
++ volatile boolean textures=true,packAudio=true,fillTiles=true;
 + volatile int effects=15;
   public void onCreate(Bundle b){
    super.onCreate(b);home=getFilesDir();dm=getSystemService(DisplayManager.class);
-@@ -126,5 +264,11 @@
+@@ -126,5 +264,12 @@
    SharedPreferences prefs=getSharedPreferences("controller",0);
    for(int i=0;i<bindings.keys.length;i++)bindings.bind(i,prefs.getInt("k"+i,Bindings.defaults[i]));
 -  wideMode=prefs.getBoolean("wide9",false);
@@ -204,10 +204,11 @@
 +  tone=prefs.getInt("tone",1);bufferMode=prefs.getInt("buffer",1);
 +  effects=(prefs.getInt("effects",7)&7)|(prefs.getBoolean("roomLights",true)?8:0);
 +  packAudio=prefs.getBoolean("packAudio",true);
++  fillTiles=prefs.getBoolean("fillTiles",true);
 +  textures=prefs.getBoolean("textures",true);
    autoFollow=prefs.getBoolean("follow",true);
    for(int i=0;i<3;i++)if(imageFile(i).isFile())art[i]=readImage(imageFile(i),i);
-@@ -157,11 +301,11 @@
+@@ -157,11 +302,11 @@
    return note;
   }
 - public void onResume(){super.onResume();active=true;hide(getWindow());if(stage!=null)panels();}
@@ -224,7 +225,7 @@
 +  if(stage==null&&launcher==null)return;
    Display d=dm.getDisplay(id);
    if(second==null&&d!=null&&d.getState()==Display.STATE_ON&&id!=getWindowManager().getDefaultDisplay().getDisplayId())panels();
-@@ -171,7 +315,8 @@
+@@ -171,7 +316,8 @@
   void menu(String note){
    gameView=null;profile=null;dismiss();stage=null;board=null;worker=null;busy=false;output=null;capture=-1;
 -  launcher=new Launcher();launcher.note=note;setContentView(launcher);hide(getWindow());
@@ -235,7 +236,7 @@
 + void pick(int type){startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(type>=3&&type<=5?"image/*":"*/*"),type);}
   static void copy(InputStream in,File f,long limit)throws IOException{
    byte[] buf=new byte[65536];f.getParentFile().mkdirs();
-@@ -188,39 +333,19 @@
+@@ -188,39 +334,19 @@
    clear(old);
   }
 - void unpack(InputStream src)throws IOException{
@@ -288,7 +289,7 @@
 +  if(!digest(target).equals("ECF39EC5A33E6A6F832F03E8FFC61C5D53F4F90B"))throw new IOException("Please select the original USA Metroid cartridge.");
   }
   public void onActivityResult(int type,int result,Intent intent){
-@@ -230,7 +355,6 @@
+@@ -230,7 +356,6 @@
     try(InputStream src=getContentResolver().openInputStream(intent.getData())){
      if(src==null)throw new IOException("Cannot open file");
 -    if(type==1){
@@ -298,7 +299,7 @@
 +     File t=new File(home,"import.tmp");cartridge(src,t);
       install(t,new File(home,"Game.nes"));
      }else if(type>=3&&type<=5){
-@@ -244,12 +368,11 @@
+@@ -244,12 +369,11 @@
       }finally{f.delete();}
       return;
 -    }else{
@@ -317,7 +318,7 @@
 +   }catch(Exception e){runOnUiThread(()->{if(!isDestroyed())menu("Import failed • "+e.getMessage());});}
    }).start();
   }
-@@ -259,16 +382,9 @@
+@@ -259,16 +383,9 @@
    StringBuilder r=new StringBuilder();for(byte v:md.digest())r.append(String.format(Locale.ROOT,"%02X",v&255));return r.toString();
   }
 - void launch(boolean test){
@@ -338,7 +339,7 @@
 +  wideOutput=true;SurfaceView v=gameView=new SurfaceView(this);v.getHolder().addCallback(new SurfaceHolder.Callback(){
     public void surfaceCreated(SurfaceHolder h){output=h.getSurface();generation++;}
     public void surfaceChanged(SurfaceHolder h,int f,int w,int ht){output=h.getSurface();generation++;}
-@@ -279,8 +395,8 @@
+@@ -279,8 +396,8 @@
     fitGame();
    });
 -  panels();worker=new Thread(this::play,"NES");worker.start();
@@ -349,7 +350,7 @@
 +  Board prior=board;capture=-1;dismiss();if(stage!=null&&board!=null&&board.getParent()==stage)stage.removeView(board);
    for(Display d:dm.getDisplays()){
     if(d.getDisplayId()==getWindowManager().getDefaultDisplay().getDisplayId()||d.getState()==Display.STATE_OFF)continue;
-@@ -288,70 +404,55 @@
+@@ -288,70 +405,55 @@
     try{
      second=new Presentation(this,d){public boolean dispatchKeyEvent(KeyEvent e){return Main.this.dispatchKeyEvent(e)||super.dispatchKeyEvent(e);}};
 -    board=new Board(second.getContext());second.setContentView(board);second.show();hide(second.getWindow());return;
@@ -455,7 +456,7 @@
 +   int bytes=Math.max(min*2,rate*4/5);
     audio=new AudioTrack.Builder().setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).build())
      .setAudioFormat(new AudioFormat.Builder().setSampleRate(rate).setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
-@@ -359,19 +460,39 @@
+@@ -359,19 +461,39 @@
     android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO);
     short[] buf=new short[32768];int tick=0,old=-1,queued=0;
 -   int prime=Math.min(rate/20,audio.getBufferSizeInFrames()/2);
@@ -502,14 +503,14 @@
 +    sound.process(buf,n,volume,tone);
      // Prime before play. Blocking writes follow the device clock and absorb frame jitter.
      for(int pos=0;pos<n&&!quit;){
-@@ -392,5 +513,5 @@
+@@ -392,5 +514,5 @@
        audio.pause();playing=false;queued=0;
       }
 -     underruns=count;runOnUiThread(()->update(v));
 +     underruns=count;Bitmap tile=atlas.sample(v);runOnUiThread(()->update(v,tile));
      }
     }
-@@ -419,4 +540,7 @@
+@@ -419,4 +541,7 @@
    }
    int action=bindings.find(code),mask=Bindings.bit(action);
 +  if(second!=null&&action<0&&(code==104||code==105)){
@@ -517,7 +518,7 @@
 +  }
    if(code>=19&&code<=22)mask=16<<(code-19);
    if(mask!=0){pad=down?pad|mask:pad&~mask;return true;}
-@@ -428,7 +552,7 @@
+@@ -428,7 +553,7 @@
      if(second==null&&board.getVisibility()!=0)board.setVisibility(0);
      else if(second==null&&board.tab==2){board.tab=0;board.setVisibility(8);}
 -    else board.tab=(board.tab+1)%3;
@@ -527,7 +528,7 @@
 +   if(action==6){board.chooseTab(0);board.setVisibility(0);board.tracking(!board.follow);}
     board.invalidate();
    }
-@@ -444,4 +568,11 @@
+@@ -444,4 +569,11 @@
     stick=direction;return true;
    }
 +  if(second!=null){
@@ -539,7 +540,7 @@
 +  }
    stick=(x<-.5?64:x>.5?128:0)|(y<-.5?16:y>.5?32:0);return true;
   }
-@@ -451,10 +582,36 @@
+@@ -451,10 +583,36 @@
    final Paint p=new Paint(3);
    final Typeface face=Typeface.create("sans-serif-condensed",1);
 -  int tab,select,mode;boolean remap;
@@ -558,7 +559,7 @@
 +   if(fieldBusy)return;
 +   int generation=fieldGeneration;
 +   if(fieldBuffer==null)fieldBuffer=new int[512*384];
-+   boolean ready=fieldPixels(fieldBuffer);
++   boolean ready=fieldPixels(fieldBuffer,fillTiles);
 +   fieldBusy=true;
 +   runOnUiThread(()->{
 +    try{
@@ -579,7 +580,7 @@
 +  final String[] tabs={"MAP","SAMUS","SYSTEM","FIELD"};
    final String[] gears={"Bombs","High jump","Long beam","Screw attack","Morph ball","Varia suit","Wave beam","Ice beam"};
    Board(Context c){super(c);setBackgroundColor(ink);p.setTypeface(face);}
-@@ -501,154 +658,143 @@
+@@ -501,154 +659,143 @@
     if(!lettering(c,name,x,y,size,width))text(c,name,x,y+size*.34f,size+2,WHITE);
    }
 +  final int cyan=0xff48f4ff,mint=0xff5affa5,black=0xff020617,steel=0xff2367d8;
@@ -855,7 +856,7 @@
 +   postInvalidateDelayed(100);
    }
    void controlAction(int i){
-@@ -700,45 +846,110 @@
+@@ -700,45 +847,111 @@
     p.setColor(WHITE);p.setFilterBitmap(k<1);c.drawBitmap(bitmap,null,new RectF(x-dx,y-dy,x+dx,y+dy),p);p.setFilterBitmap(true);
    }
 -  void suit(Canvas c,int s){
@@ -936,14 +937,14 @@
 +  int page=0;
 +  final String[] pages={"GAME","DISPLAY","AUDIO","CONTROLS","ADVANCED"};
 +  void setting(Canvas c,int row,String name,String val,boolean active){
-+   int y=82+row*(page==2?74:88);
-+   facet(c,253,y+(page==2?4:0),532,page==2?64:72,10,navy,line);label(c,name,399,y+36,16,262,WHITE);
++   int y=82+row*(page==1?72:page==2?74:88);
++   facet(c,253,y+((page==1||page==2)?4:0),532,(page==1||page==2)?64:72,10,navy,line);label(c,name,399,y+36,16,262,WHITE);
 +   facet(c,546,y+13,221,46,9,active?mint:deep,active?mint:blue);
 +   label(c,val,657,y+36,15,194,active?ink:ice);
 +  }
 +  void slider(Canvas c,int row,String name,int percent){
-+   int y=82+row*(page==2?74:88);
-+   facet(c,253,y+(page==2?4:0),532,page==2?64:72,10,navy,line);label(c,name,364,y+36,15,191,WHITE);
++   int y=82+row*(page==1?72:page==2?74:88);
++   facet(c,253,y+((page==1||page==2)?4:0),532,(page==1||page==2)?64:72,10,navy,line);label(c,name,364,y+36,15,191,WHITE);
 +   for(int i=0;i<10;i++)box(c,478+i*20,y+26,17,20,i*10<percent?GOLD:line);
 +   label(c,percent+"%",729,y+36,16,83,GOLD);
 +  }
@@ -961,6 +962,7 @@
 +     if(j==1&&on&&textures)slider(c,2,"BEAM GLOW",beamGlow*20);
 +     else setting(c,j+1,names[j],textures?(on?"ON":"OFF"):"HD ONLY",textures&&on);
 +    }
++    setting(c,5,"FILL TILES",fillTiles?"ON":"OFF",fillTiles);
 +   }else if(page==2){
 +    slider(c,0,"MASTER",volume);
 +    slider(c,1,"MUSIC",musicVolume);
@@ -970,7 +972,7 @@
 +    key(c,!textures?"NES / HD OFF":packAudio?"HD AUDIO":"NES AUDIO",253,452,271,54,textures&&packAudio);
 +    key(c,"RESET AUDIO",543,452,242,54,false);
 +   }else{
-+    setting(c,0,"VERSION","ALPHA 16",false);
++    setting(c,0,"VERSION","ALPHA 17",false);
 +    setting(c,1,"UNDERRUNS",""+underruns,false);
 +    setting(c,2,"OUTPUT",data[7]+" X "+data[8],false);
 +    setting(c,3,"WIDE FRAMES",""+data[136],false);
@@ -1005,7 +1007,7 @@
 -   return y+48;
    }
    void pickPin(float x,float y){
-@@ -746,46 +957,167 @@
+@@ -746,46 +959,179 @@
     for(int i=1;i<48;i++){
      if(!marker(i))continue;
 -    float dx=pinX(i)-x,dy=oy+Nav.y[i]*ay-y;
@@ -1015,6 +1017,10 @@
     select=found==select?0:found;
    }
 +  int audioDrag=-1;
++  int displayRow(float y){
++   if(y<86||y>=510||(y-86)%72>=64)return -1;
++   return (int)((y-86)/72);
++  }
 +  int audioRow(float y){
 +   if(y<86||y>=446||(y-86)%74>=64)return -1;
 +   return (int)((y-86)/74);
@@ -1042,8 +1048,13 @@
 +    else return;
 +    saveAudio();return;
 +   }
-+   if(y<82||y>506||(y-82)%88>=72)return;
-+   int row=(int)((y-82)/88);
++   int row;
++   if(page==1&&x>=253){
++    row=displayRow(y);if(row<0)return;
++   }else{
++    if(y<82||y>506||(y-82)%88>=72)return;
++    row=(int)((y-82)/88);
++   }
 +   if(x<239){
 +    confirm=0;if(row==3)remap=true;else page=row;return;
 +   }
@@ -1058,6 +1069,9 @@
 +    }
 +    if(row==3){introduced=false;quit=true;}
 +   }else if(page==1){
++    if(row==5){
++     fillTiles=!fillTiles;e.putBoolean("fillTiles",fillTiles).apply();return;
++    }
 +    if(row==0)textures=!textures;
 +    else if(!textures){flash("Enable HD textures first");return;}
 +    else if(row==2&&(effects&1)!=0&&x<463){flash("Tap the gold bar to adjust beam glow");return;}
@@ -1129,7 +1143,7 @@
 +    if(drag&&tab==0&&fy>=65&&fy<468){follow=false;xoff+=x-tx;yoff+=y-ty;select=0;}
 +    tx=x;ty=y;
 +   }else if(act==1){
-+    if(tab==2&&!remap&&fx>=463&&x>=463&&(page==1&&fy>=258&&fy<330)){
++    if(tab==2&&!remap&&fx>=463&&x>=463&&(page==1&&displayRow(fy)==2)){
 +     systemTouch(x,fy);
 +    }else if(drag)return true;
 +    else if(y>=538&&x>=10&&x<790){
@@ -1201,7 +1215,7 @@
 +  final String[] system={"Controls","Artwork","Back"};
    final String[] images={"Title background","Standard portrait","Varia portrait","Restore defaults","Back"};
    final String[] hints={"Choose a title image. A landscape crop works best.","Use one standing pose with a transparent background.","Shown when the Varia suit is active.","Remove custom pictures and use available HD pack artwork.","Return to System"};
-@@ -808,12 +1140,11 @@
+@@ -808,12 +1154,11 @@
      }else back();
     }else if(page==2){
 -    if(i==0)change(4);else if(i==1)change(3);else if(i==2)launch(true);else back();
@@ -1219,20 +1233,20 @@
 +    case 4:change(0);break;
     }
     invalidate();
-@@ -822,4 +1153,5 @@
+@@ -822,4 +1167,5 @@
     if(code!=96&&code!=97&&code!=66&&code!=23&&code!=108&&(code<19||code>22))return false;
     if(!first||busy)return true;
 +   if(code==108&&page<=1){if(page==0)change(1);choose(0);return true;}
     if(code==97){if(page>0)back();}
     else if(code>=19&&code<=22){
-@@ -903,5 +1235,5 @@
+@@ -903,5 +1249,5 @@
      if(!lettering(c,"PRESS START",640,py,26,380))text(c,"P R E S S    S T A R T",640,py+11,30,WHITE);
      box(c,0,660,1280,60,hd?0x65020310:0xe5020310);
 -    text(c,note.isEmpty()?"M E T R O I D   H D S       /       0.11       •       A Y N   T H O R":note,640,698,18,ice);
 +    text(c,note.isEmpty()?"M E T R O I D   H D S       /       2.0   ALPHA   6       •       A Y N   T H O R":note,640,698,18,ice);
      return;
     }
-@@ -917,6 +1249,6 @@
+@@ -917,6 +1263,6 @@
     if(page==3&&index<3&&picture(index)!=null)image(c,picture(index),330,487,414,186);
     else{
 -    text(c,rom?"CARTRIDGE   /   READY":"CARTRIDGE   /   EMPTY",330,431,21,rom?ice:MUTED);
@@ -1241,7 +1255,7 @@
 +    text(c,"16:9   /   ARM64 RECOMP",330,479,21,ice);
     }
     String[] items=list();
-@@ -931,5 +1263,5 @@
+@@ -931,5 +1277,5 @@
     }
     box(c,48,610,1184,1,line);
 -   String msg=note.isEmpty()?page==3?hints[index]:"D-pad   Navigate           A   Select           B   Back":note;

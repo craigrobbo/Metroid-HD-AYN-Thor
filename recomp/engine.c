@@ -176,9 +176,9 @@ JNIEXPORT jboolean JNICALL API(roomPixels)(JNIEnv* env,jclass cls,jint id,jintAr
  (*env)->SetIntArrayRegion(env,pixels,0,128*120,(const jint*)room);
  return JNI_TRUE;
 }
-JNIEXPORT jboolean JNICALL API(fieldPixels)(JNIEnv* env,jclass cls,jintArray pixels){
+JNIEXPORT jboolean JNICALL API(fieldPixels)(JNIEnv* env,jclass cls,jintArray pixels,jboolean fill_tiles){
  static uint32_t field[512*384];
- if(!pixels||(*env)->GetArrayLength(env,pixels)!=512*384||!hds_field(field))return JNI_FALSE;
+ if(!pixels||(*env)->GetArrayLength(env,pixels)!=512*384||!hds_field(field,fill_tiles))return JNI_FALSE;
  (*env)->SetIntArrayRegion(env,pixels,0,512*384,(const jint*)field);
  return JNI_TRUE;
 }
