@@ -1,4 +1,4 @@
-# HDS Recomp 2.0 alpha 3
+# HDS Recomp 2.0 alpha 4
 
 Android ARM64 port using the cycle recompiler, upstream widescreen renderer and expanded actors. The Android host presents the top screen through ANativeWindow and feeds CPU and cartridge RAM to the existing Thor progress display. System switches between the 426×240 renderer and an experimental 852×480 texture pass. Quick saves use a separate slot and app ID from 0.11.
 
@@ -17,7 +17,7 @@ bash ../recomp/compile.sh host && bash ../recomp/link.sh host && ./testgame
 bash ../recomp/compile.sh arm && bash ../recomp/link.sh arm && bash ../recomp/apk.sh
 ```
 
-The desktop smoke test runs two scripted boots, switches graphics, checks audio and exercises a save and load. The signed HDS-Recomp-2.0-alpha3.apk installs as uk.thor.hdsrecomp. Select the same USA cartridge or its ZIP on first launch. Use System to save manually before quitting.
+The desktop smoke test runs two scripted boots, switches graphics, checks audio and exercises a save and load. The signed HDS-Recomp-2.0-alpha4.apk installs as uk.thor.hdsrecomp. Select the same USA cartridge or its ZIP on first launch. Use System to save manually before quitting.
 
 Keep tmp20 private, including the APK, extracted artwork, snapshots and generated code. See NOTICE.txt and the upstream licences included by apk.sh. Rebuild from a fresh work directory after changing headers or build flags.
 
@@ -30,3 +30,7 @@ Press the Thor START button from the title screen or tap Start Game on the lower
 For common running, standing, jumping and shooting layouts, match both helmet tiles and the feet in the current actor packet. Draw a full 2× pose once, retaining sprite priority and clipping. Remaining poses use the individual tile renderer. The compiler removes solid magenta placeholders, includes beam and effect tiles, and supplies a separate pose strip for each supported suit and firing mode. Pickups keep their mapped animation across NES palette cycling. The new private texture cache is textures-v2.bin.
 
 The desktop smoke test counts whole poses and unmatched non-HUD sprite tiles in the opening sequence. It includes a deliberate NES-only interval, a quick save and load, and a second boot. Coverage is limited to that route.
+
+### Pose alignment in Alpha 4
+
+A complete pose now owns its off-grid cannon tile. Projectiles remain independent. Standing and airborne art uses a corrected horizontal offset, running animation tracks world travel, and aiming up uses full-height strips. The new textures-v3.bin replaces older caches after successful installation. Test both directions, firing while pushing against a wall, changing direction, jumping and aiming upward.

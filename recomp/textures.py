@@ -57,7 +57,7 @@ for line in lines:
    if priority==chosen[key][0]:chosen[key][1].setdefault((period,start),(sheet,int(x),int(y)))
 assets=Path('assets');assets.mkdir(exist_ok=True)
 with (assets/'textures.bin').open('wb') as fp:
- fp.write(b'HDS2')
+ fp.write(b'HDS3')
  entries=[]
  for key,(_,frames) in chosen.items():
   period=next(iter(frames))[0]
@@ -80,11 +80,16 @@ with (assets/'textures.bin').open('wb') as fp:
   fp.write(im.tobytes())
 
  # Whole poses for the original cartridge's unpatched sprite layouts.
+ def pose_bytes(strip):
+  # Solid magenta is a marker for unused cells in the source sheets.
+  return b''.join(
+   b'\x00'*4 if rgba==(255,0,255,255) else bytes(rgba)
+   for rgba in (strip.get_flattened_data() if hasattr(strip,'get_flattened_data') else strip.getdata()))
  for sheet in (2,26,29,30):
   im=read(images[sheet])
   for y in (0,128,256,384,832,960,1088,1216,1344,1472):
    strip=im.crop((0,y,640,y+64))
-   # The pack marks unused jump cells in solid magenta.
-   if y in (832,960,1088):
-    strip.putdata([(0,0,0,0) if c==(255,0,255,255) else c for c in strip.getdata()])
-   fp.write(strip.tobytes())
+   fp.write(pose_bytes(strip))
+  # Upward aim includes an extra row above the helmet.
+  for y in (528,688):
+   fp.write(pose_bytes(im.crop((0,y,640,y+80))))

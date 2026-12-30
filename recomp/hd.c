@@ -12,7 +12,7 @@ typedef struct {uint8_t bank,tile,flip,phase;uint32_t pal;uint16_t period,start;
 static const Entry *table;
 static const uint32_t *tiles,*wall;
 static int first[256],next[65536];
-static int area,sx,sy;
+static int area,sx,sy,camera_x;
 static const uint32_t* lookup[2][4][4][256];
 static const uint32_t empty;
 int hd_on,hd_ready;
@@ -29,7 +29,7 @@ void hd_load(const char *path){
  const uint32_t *p=mmap(NULL,st.st_size,PROT_READ,MAP_PRIVATE,f,0);close(f);
  if(p==MAP_FAILED)return;
  unsigned count=p[1],images=p[2];
- if(memcmp(p,"HDS2",4)||count>65535||images>60000||12+count*sizeof(Entry)+images*1024+6*PANEL*4+4*10*640*64*4!=st.st_size){
+ if(memcmp(p,"HDS3",4)||count>65535||images>60000||12+count*sizeof(Entry)+images*1024+6*PANEL*4+4*800*640*4!=st.st_size){
   munmap((void*)p,st.st_size);return;
  }
  table=(const Entry*)(p+3);tiles=(const uint32_t*)(table+count);
@@ -80,7 +80,7 @@ static inline void put(uint32_t*d,const uint32_t *art,int u,int v,uint32_t fallb
 void hd_begin(int ox,int oy,int width){
  area=g_ram[0x74]&15;
  if(!hd_on||!table||width!=426||area>4)return;
- hd_ready=1;
+ hd_ready=1;camera_x=ox;
  memset(lookup,0,sizeof lookup);
  int panel=area==0&&g_ram[0x50]>=8?5:area;
  sx=((ox-85)%768+768)%768;sy=(oy%720+720)%720;
@@ -131,10 +131,30 @@ void hd_pose(int x,int y,int flip,int row,int pal,int behind,const uint8_t *opaq
  size_t size=0;const uint8_t *ram=cyc_cart_ram(&size);
  int suit=(ram&&size>0x878&&(ram[0x878]&32))?2:0;
  if(g_ppu_pal[18+4*pal]==0x2c)suit++;
- if(row>=4)row+=g_ram[0x308]>=0xfc?0:g_ram[0x308]?2:1;
+ // The standing and airborne strips have 16 extra texels of padding
+ // behind the muzzle. Keep the body centred over the same world point.
+ int world=camera_x+x-85;
+ // Against a wall the cartridge briefly presents a running shot while
+ // standing still. Keep the standing cannon on those stationary frames.
+ static int last_world,last_row,last_flip;
+ static uint64_t last_frame;
+ if(row==3&&last_row==2&&last_flip==flip&&world==last_world&&
+    last_frame+1==cyc_ring_frame)row=2;
+ last_world=world;last_row=row;last_flip=flip;last_frame=cyc_ring_frame;
+ if(row==2||(row>=4&&row<10))x+=flip?8:-8;
+ if(row>=4&&row<10)row+=g_ram[0x308]>=0xfc?0:g_ram[0x308]?2:1;
  int frame=((cyc_ring_frame%35)*2+1)/7;
- const uint32_t *src=wall+6*PANEL+(suit*10+row)*640*64+frame*64;
- for(int j=0;j<64;j++){
+ // Use distance travelled for the gait. Firing and aiming share the
+ // same stride and a stationary player cannot cycle through running legs.
+ if(row==1||row==3||row==11){
+  int distance=flip?world:-world;
+  frame=((distance%50+50)%50)/5;
+ }
+ int height=row>=10?80:64;
+ int offset=row>=10?640+(row-10)*80:row*64;
+ if(row>=10)y-=8;
+ const uint32_t *src=wall+6*PANEL+(suit*800+offset)*640+frame*64;
+ for(int j=0;j<height;j++){
   int py=2*y+j;if(py<0||py>=480)continue;
   for(int i=0;i<64;i++){
    int px=2*x+i;if(px<0||px>=852)continue;
