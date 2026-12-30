@@ -26,13 +26,14 @@ for line in lines:
  if not s.split(',')[0].isdigit():continue
  img,idx,pal,x,y,*_=s.split(',')
  sheet=int(img)
- if sheet not in env|actors or len(idx)>3:continue
+ if sheet not in env|actors or len(idx)>4:continue
  bank,t=divmod(int(idx,16),256)
  if bank==0:continue
  if sheet in env and bank not in (4,10,16,19,22,28):continue
- if sheet in actors and bank not in (2,3,8,9,14,15,20,21,26,27):continue
- if sheet==40 and (bank!=2 or t not in (4,0x30,0x3d,0x3e,0x4c,0x4e,0x75)):continue
- if sheet in (40,2,26,27,28,29,30,31,32,25):bank=255
+ if sheet in actors and not (sheet==40 and t==0xa0 and bank==4) and bank not in (2,3,8,9,14,15,20,21,26,27):continue
+ door_bg=sheet==40 and t==0xa0 and bank==4
+ if sheet==40 and not door_bg and (bank!=2 or t not in (0xf,0x1f,0x2f,0x6a,0x6b,0x6c,4,0x30,0x3d,0x3e,0x4c,0x4e,0x75)):continue
+ if not door_bg and sheet in (40,2,26,27,28,29,30,31,32,25):bank=255
  if sheet==3 and bank==3:bank=2
  if sheet in (11,43,61,62):bank={11:8,43:14,61:20,62:26}[sheet]
  if sheet in (44,):bank=16
@@ -55,6 +56,13 @@ for line in lines:
    priority=penalty*20+(2-mask.bit_count())+(0 if phase else 1)
    if key not in chosen or priority<chosen[key][0]:chosen[key]=priority,{}
    if priority==chosen[key][0]:chosen[key][1].setdefault((period,start),(sheet,int(x),int(y)))
+# Unpatched Norfair uses a contiguous 2x2 rock block where the HD
+# cartridge patch remaps two corners to different tile IDs.
+for t in range(0x13,0x17):
+ key=(10,t,0x0f311315,0,0)
+ dx,dy=(t-0x13)%2,(t-0x13)//2
+ source=chosen[(10,0x14,0x0f161104,0,0)][1]
+ chosen.setdefault(key,(0,{k:(47,x-16+dx*16,y+dy*16) for k,(_,x,y) in source.items()}))
 assets=Path('assets');assets.mkdir(exist_ok=True)
 with (assets/'textures.bin').open('wb') as fp:
  fp.write(b'HDS3')

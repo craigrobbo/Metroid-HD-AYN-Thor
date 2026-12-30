@@ -15,3 +15,7 @@ assert s.count('hd_sprite(x,y,')==1
 p.write_text(s.replace('hd_sprite(x,y,','''if(n==pose_anchor&&row==0)
                 hd_pose(pose_x+native_x0,pose_y,pose_flip,pose_row,pose_palette,s->attr&32,opaque);
             if(!pose_part(s))hd_sprite(x,y,'''))
+p=Path("metroid_ws_render.c")
+s=p.read_text()
+assert s.count("    if (!met_actors_draw(")==1
+p.write_text("#include \"fx.h\"\n"+s.replace("    if (!met_actors_draw(","    if(hd_ready)fx_room();\n    if (!met_actors_draw("))

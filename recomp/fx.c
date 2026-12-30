@@ -15,7 +15,7 @@ static Blast blasts[6];
 static Lamp lamps[24];
 static int camx,camy,zone=-1,clockfx,nlamp,head,boom,kick,previous[3],lastx[3],lasty[3];
 static unsigned seed;
-int fx_options=7;
+int fx_options=15;
 #ifndef __ANDROID__
 int fx_hits,fx_kicks;
 #endif
@@ -55,10 +55,99 @@ void fx_reset(void){
  memset(p,0,sizeof p);memset(blasts,0,sizeof blasts);memset(previous,0,sizeof previous);
  kick=head=boom=nlamp=clockfx=0;zone=-1;seed=8917;
 }
+// Sources are recorded from the visible tile stream in HD coordinates.
+// Render the room pass before the actor packet, leaving sprites and HUD clear.
+typedef struct {int x,y,type;} Fixture;
+static Fixture fixtures[80];
+static int count,fluid[W];
+static const int hues[]={0x1d93ff,0xff5422,0x35dda1,0x9871ff,0xff335e};
+static const int pools[]={0xff9928,0xff4b0c,0x60ff57,0xff6045,0xff3050};
+static void room_start(void){
+ count=0;
+ for(int i=0;i<W;i++)fluid[i]=H;
+}
+void fx_tile(int x,int y,int t){
+ if(!(fx_options&ROOM))return;
+ if(t==0xf0||t==0xf1||(zone==1&&(t==0xba||t==0xbb))){
+  for(int i=clamp(x,W);i<clamp(x+16,W);i++)if(y<fluid[i])fluid[i]=y;
+  return;
+ }
+ if(count>=80)return;
+ int type=0;
+ if(zone==0&&t==0x0e)type=1;
+ else if(zone==0&&t==0x60)type=2;
+ else if(zone==1&&t==0x1b)type=5;
+ else if(zone==1&&t==0x23&&wrap(x+camx,96)<32)type=6;
+ else if((zone==1&&t==0x00)||(zone==3&&t==0x34)||
+         (zone==2&&t==0x06)||(zone==4&&t==0x88))type=3;
+ else if(t==0x88||t==0x8a)type=4;
+ if(type)fixtures[count++]=(Fixture){x,y,type};
+}
+static int pulse(int phase,int span){
+ return abs(wrap(clockfx+phase,span*2)-span);
+}
+void fx_room(void){
+ if(!(fx_options&ROOM))return;
+ int tint=hues[zone];
+ // Two offset pools of indirect light, scrolling with the room geometry.
+ int x0=wrap(-camx+130,620)-310;
+ for(int x=x0;x<W+300;x+=620)glow(x,70,310,tint,30);
+ for(int n=0;n<count;n++){
+  int x=fixtures[n].x,y=fixtures[n].y,k=fixtures[n].type;
+  int a=pulse((x+camx)/3+y+camy,64);
+  if(k==1){
+   glow(x+16,y+9,80,0x3274ff,76+a);
+   for(int u=8;u<=24;u+=16){
+    glow(x+u,y+8,15,0xff3819,125+2*a);
+    for(int j=0;j<3;j++)for(int i=-2;i<=2;i++)add(x+u+i,y+7+j,0xff9044,120+a);
+   }
+  }else if(k==2){
+   glow(x+16,y+16,54,0x009aff,35+a);
+   glow(x+16,y+16,14,0x34caff,75+2*a);
+   for(int i=-5;i<5;i++)add(x+16+i,y+15,0x60efff,95+a);
+  }else{
+   if(k==5){
+    glow(x+16,y+21,105,0xff3f08,88+a);
+    for(int u=9;u<=23;u+=14)glow(x+u,y+17,13,0xff7c11,150+a);
+    continue;
+   }
+   int c=k==6?0xff147a:k==4?0xff5522:tint;
+   glow(x+16,y+16,62,c,30+a);
+   glow(x+16,y+16,16,c,80+a);
+  }
+ }
+ // A continuous band follows the upper edge of each visible liquid span.
+ for(int x=0;x<W;){
+  if(fluid[x]==H){x++;continue;}
+  int start=x,y=fluid[x],c=pools[zone];
+  while(x<W&&fluid[x]==y)x++;
+  int end=x;
+  for(int i=clamp(start-100,W);i<clamp(end+100,W);i++){
+   int dx=i<start?start-i:i>=end?i-end:0;
+   int wave=pulse((i+camx)/3,36);
+   for(int j=clamp(y-128,H);j<clamp(y+74,H);j++){
+    int dy=abs(j-y),d=dy+dx;
+    if(d>=128)continue;
+    int a=128-d;
+    add(i,j,c,(a*a*(125+wave))>>14);
+    if(d<16)add(i,j,0xffbe4e,(16-d)*6);
+   }
+  }
+  if(fx_options&SPARKS)for(int i=start;i<end;i++){
+   int u=i+camx;
+   if(wrap(u,23))continue;
+   int t=wrap(clockfx+u*13,92),v=y-t;
+   int px=i+pulse(u,14)-7;
+   add(px,v,0xffdf77,240-t*2);add(px,v+1,c,220-t*2);
+   glow(px,v,8,c,90-t);
+  }
+ }
+}
+
 void fx_begin(int ox,int oy,int area){
  int x=2*(ox-85),y=2*oy;
  if(area!=zone||abs(x-camx)>96||abs(y-camy)>96)fx_reset();
- zone=area;camx=x;camy=y;nlamp=0;clockfx=(clockfx+1)%201600;
+ room_start();zone=area;camx=x;camy=y;nlamp=0;clockfx=(clockfx+1)%201600;
  if(!(fx_options&SPARKS))return;
  // Two slow parallax layers of motes behind the foreground.
  for(int i=0;i<78;i++){
@@ -73,6 +162,13 @@ void fx_begin(int ox,int oy,int area){
 void fx_player(int x,int y){lamp(x,y,102,0x134765);}
 void fx_sprite(int x,int y,int t,int attr){
  x=2*x+8;y=2*y+8;
+ if((fx_options&ROOM)&&(t==0x0f||t==0x6a)&&!(attr&128)){
+  int blue=(attr&3)==1;
+  int c=blue?0x16a5ff:((attr&3)==2?0xffae24:0xff2637);
+  int a=55+pulse(0,36);
+  for(int j=0;j<3;j++)glow(x,y+8+j*32,83,c,a/2);
+  for(int j=0;j<6;j++)glow(x,y+16*j,22,c,a);
+ }
  if(t==0x7d)lamp(x+8,y+8,70+abs(clockfx%48-24)/2,0x218aff);
  if(t==0x30)lamp(x,y,53,0xffa032);
  if(t==0x4c)lamp(x,y,54,0x62aaff);

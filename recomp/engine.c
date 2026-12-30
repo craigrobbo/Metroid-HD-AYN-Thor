@@ -113,7 +113,7 @@ JNIEXPORT jint JNICALL API(openCore)(JNIEnv* env,jclass cls,jstring root,jstring
  snprintf(path,sizeof path,"%s/Game.nes",dir);
  snprintf(slotpath,sizeof slotpath,"%s/recomp-usa.state",dir);
  char texturepath[1024];
- snprintf(texturepath,sizeof texturepath,"%s/textures-v3.bin",dir);
+ snprintf(texturepath,sizeof texturepath,"%s/textures-v4.bin",dir);
  hd_load(texturepath);
  (*env)->ReleaseStringUTFChars(env,root,dir);
  return boot(path)?48000:0;
@@ -154,7 +154,7 @@ JNIEXPORT jint JNICALL API(frame)(JNIEnv* env,jclass cls,jint keys,jshortArray a
  int w=0,h=0;
  uint8_t pad=((keys&256)>>1)|((keys&1)<<6)|((keys&4)<<3)|((keys&8)<<1)|
              ((keys&16)>>1)|((keys&32)>>3)|((keys&64)>>5)|((keys&128)>>7);
- hd_on=wide;fx_options=effects&7;
+ hd_on=wide;fx_options=effects&15;
  const uint32_t *pixels=step(pad,&w,&h);
  if(hd_ready){pixels=hd_pixels;w=852;h=480;}
  present(pixels,w,h);

@@ -51,7 +51,7 @@ static const uint32_t *find_tile(int sp,int pal,int t,int flip){
    (g_ppu_pal[i+1]<<16)|(g_ppu_pal[i+2]<<8)|g_ppu_pal[i+3];
  // Pickups use the same artwork while the NES flashes palette slots.
  if(sp&&(t==0x7d||t==0x7e||t==0x8d||t==0x8e))key=0xff152138u;
- int bank=area*6+(sp?2:4);
+ int bank=(area==2?3:area==3?2:area)*6+(sp?2:4);
  int phase=g_ram[0x308]>=0xfc?1:g_ram[0x308]?3:2;
  int winner=-1,score=-1;
  for(int j=first[t];j>=0;j=next[j]){
@@ -101,6 +101,7 @@ void hd_begin(int ox,int oy,int width){
 }
 void hd_background(int x,int y,int n,int fine,int row,int t,int pal,uint8_t lo,uint8_t hi,const uint32_t *colors){
  if(!hd_ready||t==255)return;
+ if((!row||y==0)&&(!fine||x==0))fx_tile(2*(x-fine),2*(y-row),t);
  const uint32_t *art=find_tile(0,pal,t,0);
  for(int i=0;i<n;i++){
   int shift=7-fine-i,v=((lo>>shift)&1)|(((hi>>shift)&1)<<1);
