@@ -41,7 +41,7 @@ static size_t batch(const int16_t *p,size_t n){
 static void sound(int16_t l,int16_t r){samples.push_back(l);samples.push_back(r);}
 extern "C" void retro_thor_wide(uint32_t*,int*,bool);
 static std::vector<uint32_t> expanded;
-static int wideStatus;
+static int wideStatus,edgeFrames;
 static bool wideRequested;
 static void advance(bool request){
  wideRequested=request;
@@ -57,6 +57,7 @@ static void advance(bool request){
  retro_thor_wide(request?expanded.data():nullptr,&wideStatus,false);
  retro_run();
  retro_thor_wide(nullptr,nullptr,false);
+ if(wideStatus&256){wideStatus&=255;if(edgeFrames<99999999)++edgeFrames;}
 }
 static unsigned lastPixel;
 #ifndef __ANDROID__
@@ -68,7 +69,7 @@ static void video(const void *pixels,unsigned width,unsigned height,size_t pitch
  if(wideRequested&&width==512&&height==480){
   for(unsigned y=0;y<height;y++)memcpy(expanded.data()+y*684+86,(const char*)pixels+pitch*y,512*4);
 #ifndef __ANDROID__
-  if(wideStatus==4){
+  if((wideStatus&255)==(getenv("SHAFT")?5:4)){
    ++wideFrames;
    if(wideFrames==30&&getenv("WIDE_DUMP")){
     FILE* out=fopen(getenv("WIDE_DUMP"),"wb");
@@ -117,7 +118,7 @@ static void battery(bool save){
  else{std::vector<unsigned char> buf(n);if(fread(buf.data(),1,n,f)==n)memcpy(ram,buf.data(),n);fclose(f);}
 }
 static int start(const char* folder){
- retro_thor_wide(nullptr,nullptr,true);wideRequested=false;
+ retro_thor_wide(nullptr,nullptr,true);wideRequested=false;edgeFrames=0;
  root=folder;path=root+"/Game.nes"; w=h=buttons=0;
  retro_set_environment(env);retro_set_video_refresh(video);
  retro_set_audio_sample(sound);retro_set_audio_sample_batch(batch);
@@ -170,11 +171,11 @@ extern "C" JNIEXPORT jint JNICALL Java_uk_thor_atlas_Main_frame(JNIEnv*e,jclass,
  if(stats){
   auto r=(unsigned char*)retro_get_memory_data(RETRO_MEMORY_SYSTEM_RAM);
   if(r&&retro_get_memory_size(RETRO_MEMORY_SYSTEM_RAM)>=2048){
-   jint v[136]={r[0x1d],r[0x1e],r[0x50],r[0x4f],r[0x106],r[0x107],(int)retro_thor_stats(),(int)w,(int)h};
+   jint v[137]={r[0x1d],r[0x1e],r[0x50],r[0x4f],r[0x106],r[0x107],(int)retro_thor_stats(),(int)w,(int)h};
    retro_thor_history(v+9);
    v[130]=r[0x74];v[131]=r[0x99];v[132]=r[0x10a];v[133]=r[0x10b];
    int status[6]={};retro_thor_hd(status);v[134]=status[5];
-   v[135]=wideStatus;e->SetIntArrayRegion(stats,0,136,v);
+   v[135]=wideStatus;v[136]=edgeFrames;e->SetIntArrayRegion(stats,0,137,v);
   }
  }
  return n;
@@ -200,7 +201,8 @@ int testRun(int argc,char**argv){
  if(getenv("WIDE_DUMP")){
   retro_thor_hd(status);
   printf("Corridor test %ux%u, status %d, matched frames %u, HD %d, samples %d\n",w,h,wideStatus,wideFrames,status[5],count);
-  bool ok=wideFrames>=120&&w==684&&h==480&&status[5]&&count>0;
+  printf("Edge frames %d\n",edgeFrames);
+  bool ok=(getenv("PIECES")?edgeFrames>=115:edgeFrames==0)&&wideFrames>=120&&w==684&&h==480&&status[5]&&count>0;
   stop();return ok?0:4;
  }
  bool ram=r&&r[0x50]==14&&r[0x4f]==12;

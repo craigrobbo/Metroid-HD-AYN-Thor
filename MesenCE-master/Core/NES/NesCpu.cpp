@@ -167,9 +167,15 @@ void NesCpu::Reset(bool softReset, ConsoleRegion region)
 	}
 }
 
+#if defined(LIBRETRO) && !defined(DUMMYCPU)
+namespace ThorWide { void observe(NesMemoryManager*,bool); void latch(); }
+#endif
 void NesCpu::Exec()
 {
 #ifndef DUMMYCPU
+#ifdef LIBRETRO
+ if(_state.PC==0xde1e||_state.PC==0xded5)ThorWide::observe(_memoryManager,_state.X==0);
+#endif
 	_emu->ProcessInstruction<CpuType::Nes>();
 #endif
 
@@ -510,6 +516,9 @@ uint8_t NesCpu::ProcessDmaRead(uint16_t addr, uint16_t& prevReadAddress, bool en
 
 void NesCpu::RunDMATransfer(uint8_t offsetValue)
 {
+#if defined(LIBRETRO) && !defined(DUMMYCPU)
+ ThorWide::latch();
+#endif
 	_spriteDmaTransfer = true;
 	_spriteDmaOffset = offsetValue;
 	_needHalt = true;

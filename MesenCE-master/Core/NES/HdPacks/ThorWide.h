@@ -16,22 +16,26 @@ struct Room {
 };
 // The HD patch redirects the structure and metatile reads into a second
 // bank. Do not switch the live mapper or reuse the stock game's data layout.
-inline bool decode(const std::vector<uint8_t>& rom,int id,Room& room){
+inline bool decode(const std::vector<uint8_t>& rom,int id,Room& room,int bankNum=1){
+ constexpr int counts[]={0,88,46,21,37,42};
+ constexpr int pointers[]={0,0x9fc2,0x9e07,0xa42c,0x9df7,0x9cf0};
+ if(bankNum<1||bankNum>5||id>=counts[bankNum])return false;
+ int area=bankNum*0x4000,baseOffset=area+7*0x4000;
  if(rom.size()!=0x60000 || id<0 || id>=128)return false;
  auto word=[&](int offset){return rom[offset]+256*rom[offset+1];};
- if(word(0x559a)!=0x9fc2 || word(0x559c)!=0x8400 || word(0x559e)!=0x8000)return false;
- const auto* bank=rom.data()+0x20000;
- int pos=word(0x5fc2+2*id)-0x8000;
+ if(word(area+0x159a)!=pointers[bankNum] || word(area+0x159c)!=0x8400 || word(area+0x159e)!=0x8000)return false;
+ const auto* bank=rom.data()+baseOffset;
+ int pos=word(area+pointers[bankNum]-0x8000+2*id)-0x8000;
  if(pos<0x600||pos>=0x4000)return false;
  int base=bank[pos++];
  if(base>3)return false;
  room.tiles.fill(255);room.attr.fill(uint8_t(base*0x55));
  for(int object=0;object<128&&pos<0x4000;++object){
   int xy=bank[pos++];
-  if(xy>=0xfd)return object!=0;
+  if(xy>=0xfd)return true;
   if(pos+2>0x4000||xy>=0xf0)return false;
   int index=bank[pos++],color=bank[pos++];
-  int ptr=word(0x20400+2*index)-0x8000;
+  int ptr=word(baseOffset+0x400+2*index)-0x8000;
   if(ptr<0x400||ptr>=0x4000||color>3)return false;
   for(int row=xy>>4;row<15;row++){
    if(ptr>=0x4000)return false;
@@ -54,21 +58,30 @@ inline bool decode(const std::vector<uint8_t>& rom,int id,Room& room){
  }
  return false;
 }
-struct Corridor {
- std::array<Room,4> rooms;
+struct World {
+ std::vector<uint8_t> rom;
+ std::array<Room,32> rooms;
+ std::array<bool,32> valid{};
  bool ok=false;
- bool load(const std::vector<uint8_t>& rom){
-  ok=false;
-  if(rom.size()!=0x60000)return false;
-  for(int i=0;i<4;i++){
-   int id=rom[0x253e + 14*32+2+i];
-   if(!decode(rom,id,rooms[i]))return false;
-  }
-  ok=true;return true;
+ int bank=0,row=-1;
+ bool load(std::vector<uint8_t> bytes){
+  bank=0;row=-1;valid.fill(false);rom=std::move(bytes);
+  Room r;
+  return ok=decode(rom,0,r);
  }
- // Coordinate is in original NES pixels relative to the first supported room.
+ bool select(int area,int y){
+  if(!ok||area<0||area>=5||y<0||y>=32)return false;
+  constexpr int banks[]={1,2,4,3,5};
+  if(row==y&&bank==banks[area])return true;
+  row=y;bank=banks[area];
+  for(int x=0;x<32;x++){
+   int id=rom[0x253e +row*32+x];
+   valid[x]=decode(rom,id,rooms[x],bank);
+  }
+  return true;
+ }
  const Room* at(int pixel)const{
-  return ok&&pixel>=0&&pixel<1024?&rooms[pixel/256]:nullptr;
+  return pixel>=0&&pixel<8192&&valid[pixel/256]?&rooms[pixel/256]:nullptr;
  }
 };
 }

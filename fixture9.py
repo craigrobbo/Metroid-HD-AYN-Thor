@@ -19,10 +19,19 @@ def make(root,scroll):
  hd.mkdir(parents=True,exist_ok=True)
  # Only the room numbers, pointers and graphics for the fixture.
  image=bytearray(0x60000)
- for a,b in [(0x26fe,0x270e),(0x559a,0x55a0),(0x5fc2,0x6040),(0x20000,0x21000),(0x44000,0x45000)]:image[a:b]=data[a:b]
+ area=int(os.getenv('TEST_AREA','0'))
+ for a,b in [(0x253e,0x293e),(0x20000,0x34000),(0x44000,0x45000)]:
+  image[a:b]=data[a:b]
+ for bank,count in enumerate([88,46,21,37,42],1):
+  a=bank*16384+0x159a
+  image[a:a+6]=data[a:a+6]
+  t=bank*16384+int.from_bytes(data[a:a+2],'little')-32768
+  image[t:t+2*count]=data[t:t+2*count]
+ if area:
+  image[0x2700:0x2704]=bytes([1,2,3,4])
  raw=root/'tiles'
  raw.write_bytes(image)
- tables=subprocess.check_output([str(root/'rooms'),str(raw)])
+ tables=subprocess.check_output([str(root/'rooms'),str(raw),str(area)])
  assert len(tables)==4096
  image[0x3d000:0x3d800]=tables[1024:3072]
  prog=bytearray()
@@ -31,7 +40,7 @@ def make(root,scroll):
  def store(addr,v):prog.extend([0xa9,v,0x8d,addr&255,addr>>8])
  for addr,val in ((0x8000,30),(0xa000,4),(0xc000,5)):
   for k in range(5):store(addr,(val>>k)&1)
- for addr,val in ((0x1d,0),(0x1e,3),(0x74,16),(0x49,3),(0x50,4 if scroll else 3),(0x4f,14),(0xfd,scroll)):
+ for addr,val in ((0x1d,0),(0x1e,3),(0x74,16+area),(0x49,1 if os.getenv("SHAFT") else 3),(0x50,4 if scroll else 3),(0x4f,14),(0xfd,scroll)):
   store(addr,val)
  store(0x2006,32);store(0x2006,0)
  for page in range(8):
@@ -41,7 +50,26 @@ def make(root,scroll):
   for col in [15,34,18,28]:store(0x2007,col)
  emit('2c 02 20 10 fb')
  store(0x2000,0);store(0x2005,scroll);store(0x2005,0);store(0x2001,10)
+ if os.getenv('PIECES'):
+  # Stub both return sites with RTS. Test a rejected enemy on the left
+  # and a rejected object on the right, including a mirrored HD tile.
+  image[0x3de1e]=image[0x3ded5]=0x60
+  image[0x3e800:0x3e806]=bytes([0,8,8,10,11,255])
+  image[0x3e900:0x3e904]=bytes([0,0,0,8])
+  image[0x440a0:0x440b0]=bytes([255]*8+[0]*8)
+  store(0x2006,63);store(0x2006,17)
+  for v in (34,18,28):store(0x2007,v)
+  store(0x2006,0);store(0x2006,0)
+  for a,v in ((0,0),(1,232),(2,0),(3,233),(4,0),(5,64),(6,1),(10,96),(17,3),(255,0),(252,0),(107,0)):store(a,v)
  loop=len(prog)
+ if os.getenv('PIECES'):
+  emit('2c 02 20 10 fb a2 00')
+  store(10,96)
+  store(11,236);emit('20 1e de')
+  store(11,16);emit('20 d5 de')
+  store(10,112);store(11,252);emit("20 1e de")
+  store(0x4014,2)
+  store(0x2005,0);store(0x2005,0)
  if os.getenv("SCROLL_TEST"):
   # Advance on vblank so the decoder must follow coarse and fine scroll.
   emit('2c 02 20 10 fb e6 fd a5 fd 8d 05 20 a9 00 8d 05 20')
@@ -54,6 +82,8 @@ def make(root,scroll):
  for line in z.read('hires.txt').decode('utf-8-sig',errors='replace').splitlines():
   if '<tile>1,4' in line and ',0F22121C,' in line and (line.startswith('<tile>') or line.startswith('[BrinstarFrame1]')):
    lines.append('<tile>0,'+line.split('<tile>1,')[1])
+ if os.getenv('PIECES'):
+  lines.append('<tile>0,40B,FF22121C,0,0,1,Y')
  if os.getenv("FULL_WIDE"):
   for name in z.namelist():
    if name.lower().endswith(".png") and '/' not in name and '\\' not in name:

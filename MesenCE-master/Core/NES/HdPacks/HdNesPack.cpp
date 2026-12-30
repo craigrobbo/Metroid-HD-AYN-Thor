@@ -20,7 +20,8 @@ namespace ThorWide {
 // Both the libretro video filter and its consumer run on the emulation thread.
 // The caller owns the 684x480 side buffer, which is valid only within retro_run.
 struct Session {
- Corridor map;
+ World map;
+ uint8_t solid[342*240]{};
  bool checked=false;
  uint32_t* output=nullptr;
  int* status=nullptr;
@@ -38,20 +39,22 @@ struct Session {
   *status=2;
   int mx=mem->DebugRead(0x50),my=mem->DebugRead(0x4f);
   int area=mem->DebugRead(0x74),dir=mem->DebugRead(0x49);
-  if(mem->DebugRead(0x1d)!=0||mem->DebugRead(0x1e)!=3||
-     (area!=0&&area!=0x10)||my!=14||mx<2||mx>5||dir>3)return false;
-  *status=3;
+  int mode=mem->DebugRead(0x1e);
+  if(mem->DebugRead(0x1d)!=0||(mode!=3&&mode!=5)||
+     (area&0xf0)>16||mx>=32||dir>3||!map.select(area&15,my))return false;
+  *status=5;camera=-10000;
+  if(dir<2||mode==5)return true;
   // Match the displayed frame, not next frame's CPU scroll. Check both
   // pattern tables and the two possible room origins when changing direction.
   const auto& line=frame->ScreenTiles[120*256];
   int sx=(line.TmpVideoRamAddr&31)*8+line.XScroll;
-  int preferred=(mx-2)*256+sx-((sx&&dir==3)?256:0);
+  int preferred=mx*256+sx-((sx&&dir==3)?256:0);
   int best=0;
   for(int table:{0,0x1000}){
    int ids[256];
    for(int k=0;k<256;k++)ids[k]=mapper->GetPpuAbsoluteAddress(table+k*16).Address/16;
-   for(int origin:{preferred,(mx-2)*256+sx,(mx-3)*256+sx}){
-    if(origin<0||origin>768)continue;
+   for(int origin:{preferred,mx*256+sx,(mx-1)*256+sx}){
+    if(origin<0||origin>7936||!map.at(origin)||!map.at(origin+255))continue;
     int score=0,tested=0;
     for(int y=8;y<240;y+=8)for(int x=12;x<248;x+=16){
      int wx=origin+x;
@@ -66,15 +69,60 @@ struct Session {
     }
    }
   }
-  if(!best)return false;
+  if(!best)return true;
   *status=4;return true;
  }
 };
 static thread_local Session session;
+// Observe the two returns from the HD 2.0 visibility check. The CPU has
+// already resolved the current animation, tile placement and object flags.
+// Keep a separate display list and latch it at sprite DMA like normal OAM.
+struct Piece { int x,y,tile,flags,pattern; bool hidden; };
+struct List { int n=0; Piece pieces[128]; };
+static thread_local List pending{},shown{};
+void latch(){
+ if(session.output&&pending.n)shown=pending;
+ else shown.n=0;
+ pending.n=0;
+}
+void observe(NesMemoryManager* mem,bool hidden){
+ if(!session.output||!session.map.ok||!mem)return;
+ auto read=[&](int a){return int(mem->DebugRead(a));};
+ if(read(0x49)<2||read(0x49)>3||read(0x1d)||read(0x1e)!=3)return;
+ int ctrl=read(0xff);
+ if(ctrl&32)return; // 8x8 sprites only
+ int x=read(11)-read(0xfd)+(((read(6)^ctrl)&1)*256);
+ if(x>383)x-=512;
+ int y=read(10)-read(0xfc);
+ if(x< -90||x>345||(x>=40&&x<216)||y<0||y>239)return;
+ int f=read(0)+256*read(1),p=read(2)+256*read(3);
+ if(f<0x8000||p<0x8000||f>0xff00||p>0xff00||read(0x11)!=3)return;
+ int flip=read(4),flags=read(5),overrideBits=read(0x6b),k=0;
+ int start=pending.n;
+ for(int j=3;j<96&&k<96&&pending.n<128;){
+  int t=read(f+j++);
+  if(t==255)return;
+  if(t==254){k+=2;continue;}
+  if(t==253){
+   flags=read(f+j++);
+   if(overrideBits&128)flags=(flags&192)|(overrideBits&63);
+   continue;
+  }
+  if(t==252){y+=int8_t(read(f+j++));x+=int8_t(read(f+j++));continue;}
+  int dy=int8_t(read(p+k++)),dx=int8_t(read(p+k++));
+  if(dx< -112||dy< -112)continue; // special explosion offsets
+  int px=x+((flip&64)?-dx-8:dx),py=y+((flip&128)?-dy-8:dy);
+  if(px>=299||px<=-51||py>=240||py<=-8||(!hidden&&px>=0&&px<=248))continue;
+  pending.pieces[pending.n++]={px,py,t,flags^((overrideBits&16)<<2),(ctrl&8)?4096:0,hidden};
+ }
+ if(pending.n<128)pending.n=start; // unterminated frame
+}
+
 }
 extern "C" __attribute__((visibility("default"))) void retro_thor_wide(uint32_t* buffer,int* status,bool reset){
  auto& w=ThorWide::session;
- if(reset)w.checked=w.map.ok=false;
+ if(reset){w.checked=w.map.ok=false;ThorWide::pending.n=ThorWide::shown.n=0;}
+
  w.output=buffer;w.status=status;
 }
 #endif
@@ -715,9 +763,15 @@ void HdNesPack<scale>::Process(HdScreenInfo* hdScreenInfo, uint32_t* outputBuffe
       for(int x=start;x<start+ThorWide::side;x++){
        int wx=w.camera+x;
        auto room=w.map.at(wx);
-       if(!room)continue;
+
        auto dst=w.output+y*2*ThorWide::width+(x+ThorWide::side)*2;
-       if(x==start||!(wx&7)||wx==0){
+       if(!room){
+        // A vertical shaft or unknown neighbour has no lateral playfield.
+        // Continue the live outer wall tiles without copying any sprites.
+        int edge=side?240+(x&15):(x&15);
+        tile=hdScreenInfo->ScreenTiles[y*256+edge].Tile;
+        replacement=tile.TileIndex>=0?GetMatchingTile(edge,y,&tile):nullptr;
+       }else if(x==start||!(wx&7)){
         int col=(wx&255)/8,row=y/8;
         int addr=w.pattern+16*room->tiles[row*32+col];
         pal=room->palette(col,row);
@@ -731,30 +785,69 @@ void HdNesPack<scale>::Process(HdScreenInfo* hdScreenInfo, uint32_t* outputBuffe
         // static terrain rules use the same palette and frame conditions.
         replacement=GetMatchingTile(side?248:8,y,&tile);
        }
-       tile.OffsetX=wx&7;
+       if(room)tile.OffsetX=wx&7;
        DrawColor(_palette[tile.PpuBackgroundColor],dst,ThorWide::width);
        // Extend the scrolling scenery only, never stretch HUD overlays.
        for(int i=0;i<_activeBgCount[0];i++){
         auto& cfg=_bgConfig[i];
         auto& bg=_hdData->BackgroundsByPriority[cfg.BgPriority][cfg.BackgroundIndex];
-        if(!bg.Data||bg.Data->Width<=512||cfg.BgMaxX<0)continue;
+        if(!bg.Data||bg.Data->Width<512||cfg.BgMaxX<0)continue;
         int bx=x+cfg.BgScrollX;
         if(bx<0)bx+=256;
+        if((bx+bg.Left+1)*2>bg.Data->Width)bx-=256;
         int by=y+cfg.BgScrollY;
         if(bx<0||by<0)continue;
         if(bg.BlendMode==HdPackBlendMode::Alpha)DrawCustomBackground<HdPackBlendMode::Alpha>(bg,dst,bx,by,ThorWide::width);
         else if(bg.BlendMode==HdPackBlendMode::Add)DrawCustomBackground<HdPackBlendMode::Add>(bg,dst,bx,by,ThorWide::width);
         else DrawCustomBackground<HdPackBlendMode::Subtract>(bg,dst,bx,by,ThorWide::width);
        }
+       int shift=7-tile.OffsetX;
+       int value=room?(((low>>shift)&1)|(((high>>shift)&1)<<1)):tile.BgColorIndex;
+       w.solid[y*342+x+43]=value;
        if(replacement)DrawTile(tile,*replacement,dst,ThorWide::width);
-       else{
-        int shift=7-tile.OffsetX;
-        int value=((low>>shift)&1)|(((high>>shift)&1)<<1);
-        if(value)DrawColor(_palette[(palettes[pal]>>(8*(3-value)))&63],dst,ThorWide::width);
+       else if(value)DrawColor(_palette[room?((palettes[pal]>>(8*(3-value)))&63):tile.BgColor],dst,ThorWide::width);
+      }
+     }
+    }
+    // Draw captured pieces at their signed positions. Visible objects only
+    // extend past the edges. Rejected objects may straddle the centre seam.
+    bool edgeDrawn=false;
+    int count=(_console->GetMemoryManager()->DebugRead(0x49)>=2&&_console->GetMemoryManager()->DebugRead(0x1e)==3)?ThorWide::shown.n:0;
+    for(int j=count-1;j>=0;j--){
+     const auto& s=ThorWide::shown.pieces[j];
+     HdPpuTileInfo tile{};
+     int addr=s.pattern+s.tile*16,pal=16+(s.flags&3)*4;
+     tile.TileIndex=mapper->GetPpuAbsoluteAddress(addr).Address/16;
+     tile.PaletteColors=0xff000000u;
+     for(int c=1;c<=3;c++)tile.PaletteColors|=uint32_t(ppu->ReadPaletteRam(pal+c))<<(8*(3-c));
+     tile.HorizontalMirroring=s.flags&64;tile.VerticalMirroring=s.flags&128;
+     tile.BackgroundPriority=s.flags&32;tile.PaletteOffset=pal;
+     tile.PpuBackgroundColor=ppu->ReadPaletteRam(0);
+     for(int y=std::max(s.y,0);y<std::min(s.y+8,240);y++){
+      tile.OffsetY=tile.VerticalMirroring?7-(y-s.y):y-s.y;
+      int lo=mapper->DebugReadVram(addr+tile.OffsetY),hi=mapper->DebugReadVram(addr+tile.OffsetY+8);
+      for(int x=std::max(s.x,-43);x<std::min(s.x+8,299);x++){
+       bool inside=x>=0&&x<256;
+       if(inside&&(!s.hidden||hdScreenInfo->ScreenTiles[y*256+x].SpriteCount))continue;
+       if(tile.BackgroundPriority&&(inside?hdScreenInfo->ScreenTiles[y*256+x].Tile.BgColorIndex:w.solid[y*342+x+43]))continue;
+       auto dst=inside?outputBuffer+2*(y*screenWidth+x):w.output+2*(y*ThorWide::width+x+43);
+       int stride=inside?screenWidth:ThorWide::width;
+       tile.OffsetX=x-s.x;
+       int shift=tile.HorizontalMirroring?tile.OffsetX:7-tile.OffsetX;
+       int value=((lo>>shift)&1)|(((hi>>shift)&1)<<1);
+       tile.SpriteColorIndex=value;
+       tile.SpriteColor=ppu->ReadPaletteRam(value?pal+value:0);
+       if(auto hd=GetMatchingTile(std::clamp(x,0,255),y,&tile)){
+        DrawTile(tile,*hd,dst,stride);
+        if(!inside&&!hd->IsFullyTransparent)edgeDrawn=true;
+       }else if(value){
+        DrawColor(_palette[tile.SpriteColor],dst,stride);
+        if(!inside)edgeDrawn=true;
        }
       }
      }
     }
+    if(edgeDrawn)*w.status|=256;
    }
   }
 #endif

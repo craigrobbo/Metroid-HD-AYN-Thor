@@ -9,3 +9,9 @@ python3 fixture9.py "$src" 0 "$tmp/zero.raw"
 python3 fixture9.py "$src" 43 "$tmp/shift.raw"
 python3 compare9.py "$tmp/zero.raw" "$tmp/shift.raw"
 SCROLL_TEST=1 python3 fixture9.py "$src" 2 "$tmp/moving.raw"
+for area in 1 2 3 4; do
+ TEST_AREA=$area python3 fixture9.py "$src" 0 "$tmp/area$area.raw"
+done
+SHAFT=1 python3 fixture9.py "$src" 0 "$tmp/shaft.raw"
+PIECES=1 python3 fixture9.py "$src" 0 "$tmp/sprites.raw"
+python3 compare10.py "$tmp/zero.raw" "$tmp/sprites.raw"

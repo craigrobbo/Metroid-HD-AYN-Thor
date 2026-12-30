@@ -2,6 +2,18 @@
 
 Dual-screen Android NES frontend for AYN Thor. Previously named Atlas Dual.
 
+## 0.10 • Experimental widescreen across five areas
+
+[Install Metroid HDS 0.10](releases/Metroid-HDS-0.10.apk?raw=true) over 0.9. Your HD 2.0 pack and widescreen preference carry over. Use **System** to switch between 4:3 and 16:9.
+
+- **Wide active** uses the live camera and the current area's room table. The decoder covers 234 room definitions across five banks. The extra terrain can show stale blocks or a mismatched neighbour near a door.
+- **Side walls** continues outer background tiles in shafts, transitions or scenes that fail alignment. Missing neighbours also use this effect. It can repeat details at the edges. Menus and unsupported game states stay centred.
+- **Edge sprite frames** counts frames with sprite output in the margins since launch. The renderer reads animation and placement data at the two HD 2.0 visibility checks. It uses the pack's tile rules where available and falls back to NES graphics. No changes to spawning, AI or hit detection. Unspawned enemies, objects culled earlier, special explosion offsets, custom boss routines and position-dependent HD effects may be absent or incomplete.
+
+After the desktop build and `bash check.sh`, run `bash widescreen-test.sh /path/to/MetroidHD.zip` using the inner pack. These diagnostics exercise bank decoding, five area selections, both margins, a seam-crossing sprite, shaft fallback and scrolling. They use a test program with controlled sprite data. Retail gameplay on Thor still needs verification.
+
+APK SHA-256 `211cd114962485eed63225d28704fd04f56a075225d5774430490cebcfbad279`
+
 ## 0.9 • Experimental widescreen
 
 [Install Metroid HDS 0.9](releases/Metroid-HDS-0.9.apk?raw=true) over 0.8. Both builds use the same signing certificate. Keep your existing HD 2.0 pack.

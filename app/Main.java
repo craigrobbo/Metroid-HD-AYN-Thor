@@ -115,7 +115,7 @@ public class Main extends Activity implements DisplayManager.DisplayListener {
  }
  String message="";
  long until;
- int[] data=new int[136];
+ int[] data=new int[137];
  BitSet seen=new BitSet(1024);
  int px=-1,py=-1;
  int dp(int x){return (int)(getResources().getDisplayMetrics().density*x);}
@@ -267,7 +267,7 @@ public class Main extends Activity implements DisplayManager.DisplayListener {
   }catch(Exception e){menu(e.toString());return;}
   if(test)plain=false;
   if(plain)try(InputStream i=new FileInputStream(new File(home,"Game.nes"))){run=new File(home,"plain");copy(i,new File(run,"Game.nes"),8388608);}catch(Exception ex){menu(ex.toString());return;}
-  hdSummary="";hasPack=false;starting=true;nav.clear();quit=paused=false;pad=stick=command=0;px=py=-1;seen.clear();data=new int[136];message="";until=0;
+  hdSummary="";hasPack=false;starting=true;nav.clear();quit=paused=false;pad=stick=command=0;px=py=-1;seen.clear();data=new int[137];message="";until=0;
   stage=new FrameLayout(this);stage.setBackgroundColor(Color.BLACK);setContentView(stage);
   wideOutput=false;SurfaceView v=gameView=new SurfaceView(this);v.getHolder().addCallback(new SurfaceHolder.Callback(){
    public void surfaceCreated(SurfaceHolder h){output=h.getSurface();generation++;}
@@ -300,7 +300,7 @@ public class Main extends Activity implements DisplayManager.DisplayListener {
   if(data[7]==0&&v[7]>0&&v[7]<=256&&new File(run,"HdPacks/Game/hires.txt").exists())flash("Standard resolution • check pack");
   if(v[0]==0&&(v[1]==3||v[1]==5)&&v[2]<32&&v[3]<32&&v[9]!=255&&v[10]!=255){
    data=v;px=v[2];py=v[3];seen.set(py*32+px);nav.read(v);
-  }else{data[7]=v[7];data[8]=v[8];data[134]=v[134];data[135]=v[135];}
+  }else{data[7]=v[7];data[8]=v[8];data[134]=v[134];data[135]=v[135];data[136]=v[136];}
   if(board!=null)board.invalidate();
  }
  // Keep discovery data with the manual state, never with a different run of the same ROM.
@@ -312,7 +312,7 @@ public class Main extends Activity implements DisplayManager.DisplayListener {
     .putString(profile+".locations",android.util.Base64.encodeToString(nav.acquired.toByteArray(),2)).apply();
    return;
   }
-  nav.clear();seen.clear();px=py=-1;data=new int[136];
+  nav.clear();seen.clear();px=py=-1;data=new int[137];
   if(board!=null)board.select=0;
   seen.or(BitSet.valueOf(android.util.Base64.decode(prefs.getString(profile,""),2)));
   nav.abilities=prefs.getInt(profile+".beams",0);
@@ -372,7 +372,7 @@ public class Main extends Activity implements DisplayManager.DisplayListener {
     if(queued<0)queued=0;
     if(tick==0||tick==1||tick==30||tick==120||tick==600)
      checkpoint((hasPack?"HD":"NES")+(tick==0?" first frame":" after "+tick+" frames"));
-    int[] v=tick++%4==0?new int[136]:null;int n=frame(pad|stick,buf,v,wideMode&&hasPack&&!probe);
+    int[] v=tick++%4==0?new int[137]:null;int n=frame(pad|stick,buf,v,wideMode&&hasPack&&!probe);
     // Prime before play. Blocking writes follow the device clock and absorb frame jitter.
     for(int pos=0;pos<n&&!quit;){
      int amount=playing?n-pos:Math.min(n-pos,2*(prime-queued));
@@ -636,15 +636,15 @@ public class Main extends Activity implements DisplayManager.DisplayListener {
    else{
     String status=probe?"DIAGNOSTIC":!hasPack?"STANDARD NES":data[134]!=0?"HD GRAPHICS ACTIVE":"HD LOADED • WAITING FOR ART";
     text(c,status+"     /     "+data[7]+" × "+data[8],400,98,21,ice);
-    text(c,hasPack?hdSummary:"Metroid HDS 0.9",400,130,17,WHITE);
+    text(c,hasPack?hdSummary:"Metroid HDS 0.10",400,130,17,WHITE);
     key(c,paused?"Resume":"Pause",24,153,752,56,false);
     key(c,"Quick save",24,235,370,56,false);key(c,"Quick load",406,235,370,56,false);
     key(c,"Controls",24,318,370,56,true);key(c,"Return to title",406,318,370,56,false);
     String wideLabel=!wideMode?"4:3   /   Original":probe||!hasPack?"16:9   /   HD required":
-      data[135]==4?"16:9   /   Brinstar active":data[135]==3?"16:9   /   Aligning":
+      data[135]==4?"16:9   /   Wide active":data[135]==5?"16:9   /   Side walls":data[135]==3?"16:9   /   Aligning":
       data[135]==1?"16:9   /   Pack unsupported":"16:9   /   Centre only";
     key(c,wideLabel,24,392,752,56,wideMode);
-    text(c,"Experimental terrain   •   Audio underruns   "+underruns,400,479,18,ice);
+    text(c,"Edge sprite frames   "+data[136]+"   •   Audio underruns   "+underruns,400,479,18,ice);
     text(c,"One manual slot • Save before leaving",400,511,18,MUTED);
    }
    for(int i=0;i<3;i++)key(c,i==2&&remap?"‹  SYSTEM":tabs[i],12+260*i,541,254,50,tab==i);
@@ -902,7 +902,7 @@ public class Main extends Activity implements DisplayManager.DisplayListener {
     box(c,426,py-31,428,62,0xd204091c);edge(c,426,py-31,428,62,ice);
     if(!lettering(c,"PRESS START",640,py,26,380))text(c,"P R E S S    S T A R T",640,py+11,30,WHITE);
     box(c,0,660,1280,60,hd?0x65020310:0xe5020310);
-    text(c,note.isEmpty()?"M E T R O I D   H D S       /       0.9       •       A Y N   T H O R":note,640,698,18,ice);
+    text(c,note.isEmpty()?"M E T R O I D   H D S       /       0.10       •       A Y N   T H O R":note,640,698,18,ice);
     return;
    }
    box(c,0,0,1280,720,0xc1030314);
