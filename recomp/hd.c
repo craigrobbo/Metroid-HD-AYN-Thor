@@ -298,6 +298,32 @@ static const uint8_t *field_next(int x,int y){
  if(field_zone(x,y)!=field_zone(x,y-1))return NULL;
  return met_render_room_terrain(x,y);
 }
+// Rearrange complete 16x16 blocks only inside a continuous run of floor.
+// Keep the seam, empty columns and isolated details in their original places.
+typedef struct {uint8_t block[16],shade[16];} FillCourse;
+static unsigned fill_pick(unsigned *state){
+ unsigned v=*state;v^=v<<13;v^=v>>17;v^=v<<5;
+ return *state=v;
+}
+static void fill_course(FillCourse *out,const uint8_t *src,int cx,int cy,int row){
+ unsigned seed=1u+((unsigned)area*1024+cy*32+cx)*16+row;
+ fill_pick(&seed);
+ for(int b=0;b<16;b++){
+  out->block[b]=b;
+  out->shade[b]=row?fill_pick(&seed)%18:0;
+ }
+ if(!row||!src)return;
+ int start=0;
+ for(int b=0;b<=16;b++){
+  const uint8_t *p=src+896+2*b;
+  if(b<16&&p[0]!=255&&p[1]!=255&&p[32]!=255&&p[33]!=255)continue;
+  for(int end=b-1;end>start;end--){
+   int k=start+fill_pick(&seed)%(end-start+1);
+   uint8_t tmp=out->block[end];out->block[end]=out->block[k];out->block[k]=tmp;
+  }
+  start=b+1;
+ }
+}
 int hds_field(uint32_t *dst,int fill_tiles){
  if(!field_camera||g_ram[29]||g_ram[30]!=3||!(g_ppumask&8)||g_ram[0x74]>4)return 0;
  if(field_x<0||field_y<0||field_x>=32*256||field_y>=32*240)return 0;
@@ -307,6 +333,7 @@ int hds_field(uint32_t *dst,int fill_tiles){
  // independently on each side, including when the floor above is solid.
  const uint8_t *room[2]={0},*floor[2]={0};
  int fill_start[2]={0};
+ FillCourse course[2];
  int count=scroll&&x<31?2:1;
  for(int i=0;i<count;i++){
   room[i]=field_next(x+i,cy);
@@ -321,20 +348,31 @@ int hds_field(uint32_t *dst,int fill_tiles){
    }
    if(!room[0]&&actor_rows)actor_rows=j;
   }
+  if(fill_tiles)for(int i=0;i<2;i++){
+   int d=j-fill_start[i];
+   if(!room[i]&&!(d&15))
+    fill_course(course+i,floor[i],x+i,cy+(fill_start[i]!=0),d/16);
+  }
   for(int px=0;px<256;){
    int wx=scroll+px,side=wx/256,tx=(wx/8)&31;
    int fill=!room[side],depth=fill?j-fill_start[side]:0;
    const uint8_t *src=fill?floor[side]:room[side];
    int ty=fill?28+((depth/8)&1):(y%240)/8,v=fill?(depth&7):(y&7);
+   int shade=0;
+   if(fill&&fill_tiles){
+    int b=tx/2;
+    shade=course[side].shade[b];
+    tx=2*course[side].block[b]+(tx&1);
+   }
    int t=src?src[ty*32+tx]:255;
    int a=src?src[960+(ty/4)*8+tx/4]:0,pal=(a>>((ty&2)*2+(tx&2)))&3;
    if(fill&&!off){
     EdgeTile e=edge_tiles[ty-28][(px+(scroll&7))/8];
-    if(e.valid){t=e.tile;pal=e.palette;}
+    if(e.valid&&(depth<16||e.tile==255)){t=e.tile;pal=e.palette;}
    }
    // An empty cell shows only the unshaded backdrop when fill is off.
    if(fill&&!fill_tiles){t=255;pal=0;depth=0;}
-   int light=256-depth*215/192;
+   int light=(256-depth*215/192)*(256-shade)/256;
    const uint32_t *art=hd_ready&&t!=255?find_tile(0,pal,t,0):NULL;
    const uint8_t *bits=g_chr_ram+base+t*16;
    for(int u=wx&7;u<8&&px<256;u++,px++){

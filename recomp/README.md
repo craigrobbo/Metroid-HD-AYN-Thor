@@ -1,4 +1,4 @@
-# HDS Recomp 2.0 alpha 17
+# HDS Recomp 2.0 alpha 18
 
 Android ARM64 port using the cycle recompiler, upstream widescreen renderer and expanded actors. The Android host presents the top screen through ANativeWindow and feeds CPU and cartridge RAM to the existing Thor progress display. System switches between the 426×240 renderer and an experimental 852×480 texture pass. Quick saves use a separate slot and app ID from 0.11.
 
@@ -104,3 +104,7 @@ Field now resolves each column of rooms under the camera separately in either sc
 ### Alpha 17
 
 System → Display → Fill Tiles controls the decorative continuation in Field mode. On repeats the bottom blocks with depth shading. Off shows the plain background. Real lower rooms still render on either setting. This preference defaults to on and is saved for both HD and standard graphics.
+
+### Alpha 18
+
+The first row of Field filler continues the visible floor. Deeper rows rearrange whole 16×16 blocks from the same run of terrain and vary their shading slightly. Room coordinates and depth determine the pattern, so returning to the same spot restores the same arrangement. Real lower rooms and the Fill Tiles switch keep their previous behaviour.

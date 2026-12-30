@@ -95,11 +95,17 @@ int main(){
   // Override one displayed block where no room exists below.
   hd_begin(3*256,14*240,426);assert(hds_field(view,1)==192);
   memcpy(sky,view,sizeof view);
+  hd_begin(4*256,14*240,426);
+  assert(hds_field(view,1)==192);
+  hd_begin(3*256,14*240,426);
+  assert(hds_field(view,1)==192&&!memcmp(view,sky,sizeof view));
   uint32_t black[4]={0};
   hd_background(85,224,8,0,0,255,0,0,0,black);
   assert(hds_field(view,1)==192);
+  // A shuffled block can already have the colour of the empty backdrop.
+  // The seam must change. All unaffected columns must remain identical.
+  assert(memcmp(sky,view,16*sizeof(uint32_t)));
   for(int j=0;j<384;j+=32){
-   assert(memcmp(sky+j*512,view+j*512,16*sizeof(uint32_t)));
    assert(!memcmp(sky+j*512+16,view+j*512+16,496*sizeof(uint32_t)));
   }
   r[0x49]=0;
