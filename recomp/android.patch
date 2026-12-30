@@ -567,7 +567,7 @@
 +      if(fieldImage==null)fieldImage=Bitmap.createBitmap(512,384,Bitmap.Config.ARGB_8888);
 +      fieldImage.setPixels(fieldBuffer,0,512,0,0,512,384);
 +     }
-+     fieldReady=ready;invalidate();
++     if(ready){fieldReady=true;invalidate();}
 +    }finally{fieldBusy=false;}
 +   });
 +  }
@@ -809,7 +809,8 @@
     }
    }
    protected void onDraw(Canvas c){
-+   if(tab==3&&fieldReady&&fieldImage!=null&&!starting){
++   if(tab==3){
++    if(!fieldReady||fieldImage==null){c.drawColor(Color.BLACK);return;}
 +    target.set(0,0,getWidth(),getHeight());p.setColor(WHITE);p.setFilterBitmap(false);
 +    c.drawBitmap(fieldImage,null,target,p);p.setFilterBitmap(true);return;
 +   }
@@ -836,8 +837,7 @@
 -   if(!remap&&SystemClock.uptimeMillis()<until){box(c,16,76,559,46,0xf0143153);text(c,message,296,106,20,GOLD);}
 -   postInvalidateDelayed(180);
 +   if(starting){label(c,"STARTING",400,300,23,200,ice);postInvalidateDelayed(200);return;}
-+   if(tab==0||tab==3)chart(c);else if(tab==1)suit(c,px<0?0:s);else if(remap)controls(c,-1);else system(c);
-+   if(tab==3){facet(c,112,76,576,39,10,navy,cyan);label(c,"FIELD   /   WAITING FOR A SHAFT",400,96,16,550,ice);}
++   if(tab==0)chart(c);else if(tab==1)suit(c,px<0?0:s);else if(remap)controls(c,-1);else system(c);
 +   int count=second==null?3:4,step=780/count;
 +   for(int i=0;i<count;i++){
 +    int x=10+step*i;boolean active=tab==i;
@@ -970,7 +970,7 @@
 +    key(c,!textures?"NES / HD OFF":packAudio?"HD AUDIO":"NES AUDIO",253,452,271,54,textures&&packAudio);
 +    key(c,"RESET AUDIO",543,452,242,54,false);
 +   }else{
-+    setting(c,0,"VERSION","ALPHA 14",false);
++    setting(c,0,"VERSION","ALPHA 15",false);
 +    setting(c,1,"UNDERRUNS",""+underruns,false);
 +    setting(c,2,"OUTPUT",data[7]+" X "+data[8],false);
 +    setting(c,3,"WIDE FRAMES",""+data[136],false);
@@ -1102,7 +1102,7 @@
 -      if(y>=318&&y<=374){if(x<400){remap=true;confirm=0;}else{introduced=false;quit=true;}}
 -     }break;
 +   int act=e.getActionMasked();
-+   if(tab==3&&(fieldReady||y<538)){
++   if(tab==3){
 +    if(act==MotionEvent.ACTION_UP)chooseTab(0);
 +    return true;
 +   }

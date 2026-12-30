@@ -281,12 +281,63 @@ static int shaft_join(const uint8_t *upper,const uint8_t *lower){
  }
  return 0;
 }
+// Fill beneath a closed floor using only the last course of the visible
+// terrain. Never decode the room below a horizontal corridor.
+static void field_floor(uint32_t *dst,int first,const uint8_t *left,const uint8_t *right,int scroll){
+ int base=(g_ppuctrl&16)?4096:0;
+ for(int j=first;j<192;j++){
+  int depth=j-first,ty=28+((depth>>3)&1),v=depth&7;
+  // Stagger whole 16-pixel blocks below the seam to break up vertical stripes.
+  static const int course[12]={0,3,7,2,6,1,5,0,4,7,1,6};
+  int shift=course[depth/16]*2;
+  int light=256-(depth*215)/192;
+  for(int px=0;px<256;){
+   int wx=scroll+px;
+   const uint8_t *src=wx>=256?right:left;
+   if(!src)src=left?left:right;
+   int tx=((wx>>3)+shift)&31;
+   int t=src?src[ty*32+tx]:255;
+   int pal=src?(src[960+56+tx/4]>>((ty&2)*2+(tx&2)))&3:0;
+   const uint8_t *bits=g_chr_ram+base+t*16;
+   const uint32_t *art=hd_ready&&t!=255?find_tile(0,pal,t,0):NULL;
+   for(int u=wx&7;u<8&&px<256;u++,px++){
+    int ci=t==255?0:((bits[v]>>(7-u))&1)|(((bits[v+8]>>(7-u))&1)<<1);
+    uint32_t c=g_nes_palette[g_ppu_pal[ci?pal*4+ci:0]&63];
+    for(int b=0;b<2;b++)for(int k=0;k<2;k++){
+     uint32_t value=c;
+     if(hd_ready&&(art||!ci)){
+      int wy=sy+480+j*2+b,ax=sx+170+px*2+k;
+      if(wy>=1440)wy-=720;
+      if(ax>=1536)ax-=768;
+      value=color(field_wall[wy*1536+ax]);
+      if(art)value=blend(value,art[(2*v+b)*16+2*u+k]);
+     }
+     dst[(2*j+b)*512+px*2+k]=0xff000000|
+      (((value&0xff00ff)*light>>8)&0xff00ff)|(((value&0xff00)*light>>8)&0xff00);
+    }
+   }
+  }
+ }
+}
 int hds_field(uint32_t *dst){
- if(!field_camera||g_ram[29]||g_ram[30]!=3||(g_ram[0x49]&2)||!(g_ppumask&8)||g_ram[0x74]>4)return 0;
+ if(!field_camera||g_ram[29]||g_ram[30]!=3||!(g_ppumask&8)||g_ram[0x74]>4)return 0;
+ if(field_x<0||field_y<0||field_x>=32*256||field_y>=32*240)return 0;
  int x=field_x/256,start=field_y+240,cy=start/240,off=start%240;
- if(field_x<0||field_x%256||x>=32||start<240||cy>=32)return 0;
- const uint8_t *room=met_render_room_terrain(x,cy);
- if(!room||(!off&&!shaft_join(met_render_room_terrain(x,cy-1),room)))return 0;
+ if((g_ram[0x49]&2)||field_x%256){
+  int fy=field_y/240,scroll=field_x%256;
+  const uint8_t *left=met_render_room_terrain(x,fy);
+  const uint8_t *right=scroll&&x<31?met_render_room_terrain(x+1,fy):NULL;
+  if(!left&&!right)return 0;
+  field_floor(dst,0,left,right,scroll);
+  return 192;
+ }
+ const uint8_t *room=cy<32?met_render_room_terrain(x,cy):NULL;
+ if(!room||(!off&&!shaft_join(met_render_room_terrain(x,cy-1),room))){
+  const uint8_t *floor=met_render_room_terrain(x,cy-1);
+  if(!floor)return 0;
+  field_floor(dst,0,floor,NULL,0);
+  return 192;
+ }
  int base=(g_ppuctrl&16)?4096:0,rows=0;
  for(int j=0;j<192;j++){
   int y=j+off;
@@ -321,7 +372,7 @@ int hds_field(uint32_t *dst){
   }
   rows++;
  }
- for(int i=rows*1024;i<192*1024;i++)dst[i]=0xff030915;
+ if(rows<192)field_floor(dst,rows,room,NULL,0);
  hds_field_actors(dst,rows);
- return rows;
+ return 192;
 }

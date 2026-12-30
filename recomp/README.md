@@ -1,4 +1,4 @@
-# HDS Recomp 2.0 alpha 14
+# HDS Recomp 2.0 alpha 15
 
 Android ARM64 port using the cycle recompiler, upstream widescreen renderer and expanded actors. The Android host presents the top screen through ANativeWindow and feeds CPU and cartridge RAM to the existing Thor progress display. System switches between the 426×240 renderer and an experimental 852×480 texture pass. Quick saves use a separate slot and app ID from 0.11.
 
@@ -89,6 +89,10 @@ The host shaft test forces vertical scroll on a live gameplay frame and checks b
 
 In vertical shafts, only exits on the player's side of the wall reveal neighbouring terrain and sprites. Visibility is evaluated separately for each side of each visible map cell. The desktop shaft test checks a false exit and real left and right passages in both graphics modes.
 
-On a second display, select Field or use a free L2 or R2 trigger. Tap the view or press the trigger again for Map. L1 retains pause and R1 cycles the tabs with the default bindings. The experimental view shows the next 192 game pixels below a vertical shaft, centred on the 256-pixel play area. It refreshes every second game frame and falls back to the map outside shafts. Terrain is read without marking rooms visited. Only already submitted sprites are eligible, so offscreen enemies and pickups can be absent. The upper display retains physics and camera control.
+On a second display, select Field or use a free L2 or R2 trigger. Tap the view or press the trigger again for Map. L1 retains pause and R1 cycles the tabs with the default bindings. The experimental view shows the next 192 game pixels below a vertical shaft, centred on the 256-pixel play area. It refreshes every second game frame. Terrain is read without marking rooms visited. Only already submitted sprites are eligible, so offscreen enemies and pickups can be absent. The upper display retains physics and camera control.
 
 Run bash ../recomp/link.sh shaft and ./testgame from tmp20. The checks simulate camera positions with live Brinstar room data. Verify trigger events, presentation timing and physical alignment on the handheld.
+
+### Alpha 15
+
+Field stays on screen until manually dismissed. Connected shafts show the actual terrain below. At solid floors and in horizontal corridors the last course of floor tiles repeats with staggered blocks and darker shading at depth. This is a visual extension only. It does not unlock map cells or change collisions. During short gaps without a gameplay frame the lower screen holds its last image.

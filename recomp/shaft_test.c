@@ -39,11 +39,27 @@ int main(){
   hd_begin(11*256,10*240+156,426);
   assert(hds_field(view)==192);
   hd_begin(11*256,13*240+156,426);
-  assert(hds_field(view)==84);
+  assert(hds_field(view)==192);
   hd_begin(11*256,14*240,426);
-  assert(hds_field(view)==0);
+  assert(hds_field(view)==192);
   r[0x49]=2;hd_begin(11*256,10*240,426);
-  assert(hds_field(view)==0);r[0x49]=0;
+  assert(hds_field(view)==192);r[0x49]=0;
+  // Scroll across a cell seam. A one-pixel camera step must shift the
+  // existing floor by exactly two output pixels in both graphics modes.
+  r[0x49]=2;
+  hd_begin(3*256+127,14*240,426);
+  assert(hds_field(view)==192);
+  memcpy(sky,view,sizeof view);
+  hd_begin(3*256+128,14*240,426);
+  assert(hds_field(view)==192);
+  // Transparent gaps show the independently scrolling HD backdrop.
+  int same=0;
+  for(int j=0;j<384;j++)for(int i=0;i<510;i++)
+   same+=sky[j*512+2+i]==view[j*512+i];
+  assert(hd?same>384*510*9/10:same==384*510);
+  assert(memcmp(view,view+352*512,32*512*sizeof(uint32_t)));
+  printf("corridor hd=%d scroll and depth passed\n",hd);
+  r[0x49]=0;
  }
  // Rebind the test camera to Brinstar shaft cells. Only compare margins,
  // leaving the centre PPU and the status counter out of the pixel counts.
