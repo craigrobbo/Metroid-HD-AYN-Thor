@@ -2,6 +2,18 @@
 
 Dual-screen Android NES frontend for AYN Thor. Previously named Atlas Dual.
 
+## 0.11 • Enemy visibility and door transitions
+
+[Install Metroid HDS 0.11](releases/Metroid-HDS-0.11.apk?raw=true) over 0.10. The signing certificate and existing widescreen preference are unchanged.
+
+- Recover active enemies rejected by the HD 2.0 early visibility check before their normal draw routine. The renderer reads the current animation without changing game RAM. Enemies can remain stationary until the original engine updates them.
+- Match live room buffers to the centre view and use the PPU's scrolling pages for horizontal doors. System shows **Door scroll** during a matched crossing. Extend the foreground, door and fade layers into the margins.
+- Spawning, AI, projectile range and collisions still follow the original game. Some objects, vertical transitions and special effects can remain clipped or repeat. This is an experimental display extension.
+
+The desktop regression uses the local patch's visibility routines, controlled enemy slots, an intentionally incorrect map coordinate during a simulated door crossing and the pack's full fade. Tests do not cover retail gameplay on Thor.
+
+APK SHA-256 `f7e014c25c64f164c747f6b8bcaf91a5920451388f06dec6f8edce694a681a44`
+
 ## 0.10 • Experimental widescreen across five areas
 
 [Install Metroid HDS 0.10](releases/Metroid-HDS-0.10.apk?raw=true) over 0.9. Your HD 2.0 pack and widescreen preference carry over. Use **System** to switch between 4:3 and 16:9.

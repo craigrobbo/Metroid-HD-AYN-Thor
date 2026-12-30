@@ -69,7 +69,7 @@ static void video(const void *pixels,unsigned width,unsigned height,size_t pitch
  if(wideRequested&&width==512&&height==480){
   for(unsigned y=0;y<height;y++)memcpy(expanded.data()+y*684+86,(const char*)pixels+pitch*y,512*4);
 #ifndef __ANDROID__
-  if((wideStatus&255)==(getenv("SHAFT")?5:4)){
+  if((wideStatus&255)==(getenv("DOOR")?6:getenv("SHAFT")?5:4)){
    ++wideFrames;
    if(wideFrames==30&&getenv("WIDE_DUMP")){
     FILE* out=fopen(getenv("WIDE_DUMP"),"wb");
@@ -202,7 +202,7 @@ int testRun(int argc,char**argv){
   retro_thor_hd(status);
   printf("Corridor test %ux%u, status %d, matched frames %u, HD %d, samples %d\n",w,h,wideStatus,wideFrames,status[5],count);
   printf("Edge frames %d\n",edgeFrames);
-  bool ok=(getenv("PIECES")?edgeFrames>=115:edgeFrames==0)&&wideFrames>=120&&w==684&&h==480&&status[5]&&count>0;
+  bool ok=((getenv("PIECES")||getenv("EARLY"))?edgeFrames>=115:edgeFrames==0)&&wideFrames>=120&&w==684&&h==480&&status[5]&&count>0;
   stop();return ok?0:4;
  }
  bool ram=r&&r[0x50]==14&&r[0x4f]==12;

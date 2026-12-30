@@ -26,6 +26,18 @@ struct Session {
  uint32_t* output=nullptr;
  int* status=nullptr;
  int camera=0,pattern=0;
+ Room live[2];
+ int first=0,scroll=0;
+ bool loaded[2]{};
+ const Room* sample(int x,int& wx)const{
+  int local=scroll+x;
+  if(local>=0&&local<512&&loaded[local/256]){
+   wx=local;
+   return &live[local/256];
+  }
+  wx=camera+x;
+  return map.at(wx);
+ }
  bool locate(NesConsole* nes,HdScreenInfo* frame){
   auto* mem=nes->GetMemoryManager();
   auto* mapper=nes->GetMapper();
@@ -43,11 +55,16 @@ struct Session {
   if(mem->DebugRead(0x1d)!=0||(mode!=3&&mode!=5)||
      (area&0xf0)>16||mx>=32||dir>3||!map.select(area&15,my))return false;
   *status=5;camera=-10000;
-  if(dir<2||mode==5)return true;
+  loaded[0]=loaded[1]=false;
+  int door=mem->DebugRead(0x56)&127;
+  bool crossing=door==1||door==2;
+  if((dir<2||mode==5)&&!crossing)return true;
   // Match the displayed frame, not next frame's CPU scroll. Check both
   // pattern tables and the two possible room origins when changing direction.
   const auto& line=frame->ScreenTiles[120*256];
   int sx=(line.TmpVideoRamAddr&31)*8+line.XScroll;
+  scroll=sx;
+  first=(line.TmpVideoRamAddr>>10)&1;
   int preferred=mx*256+sx-((sx&&dir==3)?256:0);
   int best=0;
   for(int table:{0,0x1000}){
@@ -69,8 +86,43 @@ struct Session {
     }
    }
   }
-  if(!best)return true;
-  *status=4;return true;
+  if(best)*status=4;
+  // The 2.0 engine stages its nametables in cartridge RAM. Only take
+  // margins from pages that agree with the displayed centre. During a
+  // horizontal door scroll the map coordinates may already refer to the
+  // destination, so use the actual PPU pages for both halves of the slide.
+  if(!sx&&!crossing)return true;
+  for(int page=0;page<2;page++){
+   int nt=first^page;
+   int begin=std::max(0,page*256-sx),end=std::min(256,(page+1)*256-sx);
+   if(end-begin<8&&!crossing)continue;
+   auto get=[&](int off)->uint8_t{
+    if(crossing)return mapper->DebugReadVram(0x2000+nt*0xc00+off);
+    return mem->DebugRead(0x6000+nt*1024+off);
+   };
+   int bestLive=0;
+   for(int table:{0,4096}){
+    if((best||loaded[0])&&table!=pattern)continue;
+    int agree=0,total=0;
+    for(int y=16;y<232;y+=16)for(int x=begin+3;x<end;x+=16){
+     auto& t=frame->ScreenTiles[256*y+x].Tile;
+     if(t.TileIndex<0)continue;
+     int id=get((y/8)*32+((sx+x)&255)/8);
+     total++;
+     if(t.TileIndex==mapper->GetPpuAbsoluteAddress(table+16*id).Address/16&&t.OffsetX==((sx+x)&7)&&t.OffsetY==0)agree++;
+    }
+    if(total>=8&&agree*4>=total*3&&agree>bestLive){
+     bestLive=agree;pattern=table;
+    }
+   }
+   if(!bestLive)continue;
+   auto& r=live[page];
+   for(int n=0;n<960;n++)r.tiles[n]=get(n);
+   for(int n=0;n<64;n++)r.attr[n]=get(960+n);
+   loaded[page]=true;
+   *status=crossing?6:4;
+  }
+  return true;
  }
 };
 static thread_local Session session;
@@ -85,10 +137,11 @@ void latch(){
  else shown.n=0;
  pending.n=0;
 }
-void observe(NesMemoryManager* mem,bool hidden){
+void observe(NesMemoryManager* mem,bool hidden,bool early){
  if(!session.output||!session.map.ok||!mem)return;
  auto read=[&](int a){return int(mem->DebugRead(a));};
- if(read(0x49)<2||read(0x49)>3||read(0x1d)||read(0x1e)!=3)return;
+ int door=read(0x56)&127;
+ if((read(0x49)<2&&door!=1&&door!=2)||read(0x49)>3||read(0x1d)||read(0x1e)!=3)return;
  int ctrl=read(0xff);
  if(ctrl&32)return; // 8x8 sprites only
  int x=read(11)-read(0xfd)+(((read(6)^ctrl)&1)*256);
@@ -96,8 +149,23 @@ void observe(NesMemoryManager* mem,bool hidden){
  int y=read(10)-read(0xfc);
  if(x< -90||x>345||(x>=40&&x<216)||y<0||y>239)return;
  int f=read(0)+256*read(1),p=read(2)+256*read(3);
- if(f<0x8000||p<0x8000||f>0xff00||p>0xff00||read(0x11)!=3)return;
  int flip=read(4),flags=read(5),overrideBits=read(0x6b),k=0;
+ if(early){
+  // This visibility test precedes animation setup. Resolve the active
+  // enemy's own frame and placement pointers while its bank is mapped.
+  int slot=read(0x4b);
+  if(slot>0x50||(slot&15))return;
+  int state=read(0x6af4+slot),index=read(0x6af7+slot);
+  if((state!=1&&state!=2)||index==0xf7)return;
+  auto word=[&](int a){return read(a)+256*read(a+1);};
+  int frames=word(index<128?0x41:0x43),places=word(0x45);
+  if(frames<0x8000||frames>0xff00||places<0x8000||places>0xffe0)return;
+  f=word(frames+2*(index&127));
+  if(f<0x8000||f>0xff00)return;
+  flip=read(f);flags=32|(flip&192)|((flip>>4)&3);
+  p=word(places+2*(flip&15));overrideBits=0;
+ }else if(read(0x11)!=3)return;
+ if(f<0x8000||p<0x8000||f>0xff00||p>0xff00)return;
  int start=pending.n;
  for(int j=3;j<96&&k<96&&pending.n<128;){
   int t=read(f+j++);
@@ -277,12 +345,13 @@ void HdNesPack<scale>::DrawColor(uint32_t color, uint32_t* outputBuffer, uint32_
 
 template<uint32_t scale>
 template<HdPackBlendMode blendMode>
-void HdNesPack<scale>::DrawCustomBackground(HdBackgroundInfo& bgInfo, uint32_t* outputBuffer, uint32_t x, uint32_t y, uint32_t screenWidth)
+void HdNesPack<scale>::DrawCustomBackground(HdBackgroundInfo& bgInfo, uint32_t* outputBuffer, int32_t x, uint32_t y, uint32_t screenWidth)
 {
 	if(!bgInfo.Data || bgInfo.Data->PixelData.empty()) return;
 	uint32_t width = bgInfo.Data->Width;
 	uint64_t row = (uint64_t(bgInfo.Top) + y) * scale;
-	uint64_t col = (uint64_t(bgInfo.Left) + x) * scale;
+	if(int64_t(bgInfo.Left) + x < 0)return;
+ uint64_t col = uint64_t(int64_t(bgInfo.Left) + x) * scale;
 	if(col + scale > width || row + scale > bgInfo.Data->Height ||
 	   (row + scale - 1) * width + col + scale > bgInfo.Data->PixelData.size()) return;
 	AtlasHD::hit();
@@ -748,6 +817,28 @@ void HdNesPack<scale>::Process(HdScreenInfo* hdScreenInfo, uint32_t* outputBuffe
     // effects on the cartridge, or writes into Mesen's native screen array.
     auto* mapper=_console->GetMapper();
     auto* ppu=_console->GetPpu();
+    // World-sized overlays use signed coordinates relative to the
+    // active crop. Screen-sized HUD art stays in the original playfield.
+    auto layer=[&](int level,int x,int y,uint32_t* dst){
+     for(int i=0;i<_activeBgCount[level];i++){
+      auto& cfg=_bgConfig[level*PriorityLevelsPerLayer+i];
+      if(cfg.BackgroundIndex<0||cfg.BgMaxX<0)continue;
+      auto& bg=_hdData->BackgroundsByPriority[cfg.BgPriority][cfg.BackgroundIndex];
+      if(!bg.Data||bg.Data->Width<512)continue;
+      int bx=x+cfg.BgScrollX,by=y+cfg.BgScrollY;
+      if(by<0)continue;
+      if(bg.Data->Width==512){
+       if(bg.Data->PngName.find("DoorTransition")==string::npos)continue;
+       bx=x<0?0:255;
+      }else if(bg.Data->Width<=2048&&bg.Left==0){
+       if(bx<0)bx+=256;
+       if((bx+1)*2>int(bg.Data->Width))bx-=256;
+      }
+      if(bg.BlendMode==HdPackBlendMode::Alpha)DrawCustomBackground<HdPackBlendMode::Alpha>(bg,dst,bx,by,ThorWide::width);
+      else if(bg.BlendMode==HdPackBlendMode::Add)DrawCustomBackground<HdPackBlendMode::Add>(bg,dst,bx,by,ThorWide::width);
+      else DrawCustomBackground<HdPackBlendMode::Subtract>(bg,dst,bx,by,ThorWide::width);
+     }
+    };
     uint32_t palettes[4]={};
     for(int k=0;k<4;k++){
      palettes[k]=uint32_t(ppu->ReadPaletteRam(0))<<24;
@@ -761,8 +852,8 @@ void HdNesPack<scale>::Process(HdScreenInfo* hdScreenInfo, uint32_t* outputBuffe
       HdPackTileInfo* replacement=nullptr;
       int low=0,high=0,pal=0;
       for(int x=start;x<start+ThorWide::side;x++){
-       int wx=w.camera+x;
-       auto room=w.map.at(wx);
+       int wx;
+       auto room=w.sample(x,wx);
 
        auto dst=w.output+y*2*ThorWide::width+(x+ThorWide::side)*2;
        if(!room){
@@ -787,32 +878,21 @@ void HdNesPack<scale>::Process(HdScreenInfo* hdScreenInfo, uint32_t* outputBuffe
        }
        if(room)tile.OffsetX=wx&7;
        DrawColor(_palette[tile.PpuBackgroundColor],dst,ThorWide::width);
-       // Extend the scrolling scenery only, never stretch HUD overlays.
-       for(int i=0;i<_activeBgCount[0];i++){
-        auto& cfg=_bgConfig[i];
-        auto& bg=_hdData->BackgroundsByPriority[cfg.BgPriority][cfg.BackgroundIndex];
-        if(!bg.Data||bg.Data->Width<512||cfg.BgMaxX<0)continue;
-        int bx=x+cfg.BgScrollX;
-        if(bx<0)bx+=256;
-        if((bx+bg.Left+1)*2>bg.Data->Width)bx-=256;
-        int by=y+cfg.BgScrollY;
-        if(bx<0||by<0)continue;
-        if(bg.BlendMode==HdPackBlendMode::Alpha)DrawCustomBackground<HdPackBlendMode::Alpha>(bg,dst,bx,by,ThorWide::width);
-        else if(bg.BlendMode==HdPackBlendMode::Add)DrawCustomBackground<HdPackBlendMode::Add>(bg,dst,bx,by,ThorWide::width);
-        else DrawCustomBackground<HdPackBlendMode::Subtract>(bg,dst,bx,by,ThorWide::width);
-       }
+       layer(0,x,y,dst);
+       layer(1,x,y,dst);
        int shift=7-tile.OffsetX;
        int value=room?(((low>>shift)&1)|(((high>>shift)&1)<<1)):tile.BgColorIndex;
        w.solid[y*342+x+43]=value;
        if(replacement)DrawTile(tile,*replacement,dst,ThorWide::width);
        else if(value)DrawColor(_palette[room?((palettes[pal]>>(8*(3-value)))&63):tile.BgColor],dst,ThorWide::width);
+       layer(2,x,y,dst);
       }
      }
     }
     // Draw captured pieces at their signed positions. Visible objects only
     // extend past the edges. Rejected objects may straddle the centre seam.
     bool edgeDrawn=false;
-    int count=(_console->GetMemoryManager()->DebugRead(0x49)>=2&&_console->GetMemoryManager()->DebugRead(0x1e)==3)?ThorWide::shown.n:0;
+    int count=(((*w.status==6)||_console->GetMemoryManager()->DebugRead(0x49)>=2)&&_console->GetMemoryManager()->DebugRead(0x1e)==3)?ThorWide::shown.n:0;
     for(int j=count-1;j>=0;j--){
      const auto& s=ThorWide::shown.pieces[j];
      HdPpuTileInfo tile{};
@@ -844,6 +924,14 @@ void HdNesPack<scale>::Process(HdScreenInfo* hdScreenInfo, uint32_t* outputBuffe
         DrawColor(_palette[tile.SpriteColor],dst,stride);
         if(!inside)edgeDrawn=true;
        }
+      }
+     }
+    }
+    if(_activeBgCount[3]){
+     for(int y=0;y<240;y++){
+      OnLineStart(hdScreenInfo->ScreenTiles[y<<8],y);
+      for(int x=-43;x<0;x++)for(int dx:{x,x+299}){
+       layer(3,dx,y,w.output+2*(y*ThorWide::width+dx+43));
       }
      }
     }

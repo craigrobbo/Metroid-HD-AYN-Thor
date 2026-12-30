@@ -168,13 +168,15 @@ void NesCpu::Reset(bool softReset, ConsoleRegion region)
 }
 
 #if defined(LIBRETRO) && !defined(DUMMYCPU)
-namespace ThorWide { void observe(NesMemoryManager*,bool); void latch(); }
+namespace ThorWide { void observe(NesMemoryManager*,bool,bool); void latch(); }
 #endif
 void NesCpu::Exec()
 {
 #ifndef DUMMYCPU
 #ifdef LIBRETRO
- if(_state.PC==0xde1e||_state.PC==0xded5)ThorWide::observe(_memoryManager,_state.X==0);
+ if(_state.PC==0xde1e||_state.PC==0xded5)ThorWide::observe(_memoryManager,_state.X==0,false);
+ // HD 2.0 can return directly from the update before drawing this slot.
+ if(_state.PC==0xf3a2&&_state.X==0)ThorWide::observe(_memoryManager,true,true);
 #endif
 	_emu->ProcessInstruction<CpuType::Nes>();
 #endif

@@ -15,3 +15,8 @@ done
 SHAFT=1 python3 fixture9.py "$src" 0 "$tmp/shaft.raw"
 PIECES=1 python3 fixture9.py "$src" 0 "$tmp/sprites.raw"
 python3 compare10.py "$tmp/zero.raw" "$tmp/sprites.raw"
+EARLY=1 python3 fixture9.py "$src" 0 "$tmp/early.raw"
+DOOR=1 python3 fixture9.py "$src" 80 "$tmp/door.raw"
+python3 fixture9.py "$src" 80 "$tmp/scroll.raw"
+FADE=1 python3 fixture9.py "$src" 80 "$tmp/fade.raw"
+python3 compare11.py "$tmp/zero.raw" "$tmp/early.raw" "$tmp/door.raw" "$tmp/scroll.raw" "$tmp/fade.raw"

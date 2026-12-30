@@ -636,12 +636,12 @@ public class Main extends Activity implements DisplayManager.DisplayListener {
    else{
     String status=probe?"DIAGNOSTIC":!hasPack?"STANDARD NES":data[134]!=0?"HD GRAPHICS ACTIVE":"HD LOADED • WAITING FOR ART";
     text(c,status+"     /     "+data[7]+" × "+data[8],400,98,21,ice);
-    text(c,hasPack?hdSummary:"Metroid HDS 0.10",400,130,17,WHITE);
+    text(c,hasPack?hdSummary:"Metroid HDS 0.11",400,130,17,WHITE);
     key(c,paused?"Resume":"Pause",24,153,752,56,false);
     key(c,"Quick save",24,235,370,56,false);key(c,"Quick load",406,235,370,56,false);
     key(c,"Controls",24,318,370,56,true);key(c,"Return to title",406,318,370,56,false);
     String wideLabel=!wideMode?"4:3   /   Original":probe||!hasPack?"16:9   /   HD required":
-      data[135]==4?"16:9   /   Wide active":data[135]==5?"16:9   /   Side walls":data[135]==3?"16:9   /   Aligning":
+      data[135]==6?"16:9   /   Door scroll":data[135]==4?"16:9   /   Wide active":data[135]==5?"16:9   /   Side walls":data[135]==3?"16:9   /   Aligning":
       data[135]==1?"16:9   /   Pack unsupported":"16:9   /   Centre only";
     key(c,wideLabel,24,392,752,56,wideMode);
     text(c,"Edge sprite frames   "+data[136]+"   •   Audio underruns   "+underruns,400,479,18,ice);
@@ -902,7 +902,7 @@ public class Main extends Activity implements DisplayManager.DisplayListener {
     box(c,426,py-31,428,62,0xd204091c);edge(c,426,py-31,428,62,ice);
     if(!lettering(c,"PRESS START",640,py,26,380))text(c,"P R E S S    S T A R T",640,py+11,30,WHITE);
     box(c,0,660,1280,60,hd?0x65020310:0xe5020310);
-    text(c,note.isEmpty()?"M E T R O I D   H D S       /       0.10       •       A Y N   T H O R":note,640,698,18,ice);
+    text(c,note.isEmpty()?"M E T R O I D   H D S       /       0.11       •       A Y N   T H O R":note,640,698,18,ice);
     return;
    }
    box(c,0,0,1280,720,0xc1030314);

@@ -80,7 +80,7 @@ private:
 	__forceinline void DrawBackgroundLayer(uint8_t priority, uint32_t x, uint32_t y, uint32_t* outputBuffer, uint32_t screenWidth);
 
 	template<HdPackBlendMode blendMode>
-	__forceinline void DrawCustomBackground(HdBackgroundInfo& bgInfo, uint32_t* outputBuffer, uint32_t x, uint32_t y, uint32_t screenWidth);
+	__forceinline void DrawCustomBackground(HdBackgroundInfo& bgInfo, uint32_t* outputBuffer, int32_t x, uint32_t y, uint32_t screenWidth);
 
 	void OnLineStart(HdPpuPixelInfo& lineFirstPixel, uint8_t y);
 	int32_t GetLayerIndex(uint8_t priority);

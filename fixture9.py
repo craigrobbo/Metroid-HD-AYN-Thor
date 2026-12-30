@@ -1,5 +1,5 @@
 """Local rendering test. Requires the user's inner HD 2.0 pack, not a game ROM.
-Only data tables, texture tiles and a background are used. The test CPU code is original.
+The early-cull regression runs two visibility routines from the local HD patch.
 """
 import sys,zipfile,subprocess,os,tempfile
 from pathlib import Path
@@ -42,6 +42,10 @@ def make(root,scroll):
   for k in range(5):store(addr,(val>>k)&1)
  for addr,val in ((0x1d,0),(0x1e,3),(0x74,16+area),(0x49,1 if os.getenv("SHAFT") else 3),(0x50,4 if scroll else 3),(0x4f,14),(0xfd,scroll)):
   store(addr,val)
+ store(0x56,1 if os.getenv('DOOR') else 0)
+ if os.getenv('DOOR'):
+  # Wrong map position forces the door renderer to use the live pages.
+  store(0x50,31)
  store(0x2006,32);store(0x2006,0)
  for page in range(8):
   emit('a2 00 bd 00');prog.append(0xd0+page);emit('8d 07 20 e8 d0 f7')
@@ -50,6 +54,23 @@ def make(root,scroll):
   for col in [15,34,18,28]:store(0x2007,col)
  emit('2c 02 20 10 fb')
  store(0x2000,0);store(0x2005,scroll);store(0x2005,0);store(0x2001,10)
+ if os.getenv('EARLY'):
+  # No stubs at either draw hook. Let the real 2.0 early exit reject
+  # both actors before animation. The caller uses a nested JSR because
+  # an invisible object unwinds one extra return address.
+  for a,b in [(0x3f37f,0x3f3aa),(0x3dfdf,0x3e038)]:image[a:b]=data[a:b]
+  image[0x3ea00:0x3ea04]=bytes.fromhex('20 7f f3 60')
+  image[0x3eb02:0x3eb04]=bytes([0,232])
+  image[0x3ec00:0x3ec02]=bytes([0,233])
+  image[0x3e800:0x3e806]=bytes([64,8,8,10,11,255])
+  image[0x3e900:0x3e904]=bytes([0,248,0,240])
+  image[0x440a0:0x440b0]=bytes([255]*8+[0]*8)
+  store(0x2006,63);store(0x2006,17)
+  for v in (34,18,28):store(0x2007,v)
+  store(0x2006,0);store(0x2006,0)
+  for a,v in ((0x41,0),(0x42,235),(0x45,0),(0x46,236),(255,0),(252,0),(107,0),
+              (0x4b,0),(0x400,96),(0x405,0),(0x6af4,1),(0x6af5,8),(0x6af6,8),
+              (0x6af7,1),(0x6afb,1)):store(a,v)
  if os.getenv('PIECES'):
   # Stub both return sites with RTS. Test a rejected enemy on the left
   # and a rejected object on the right, including a mirrored HD tile.
@@ -62,6 +83,12 @@ def make(root,scroll):
   store(0x2006,0);store(0x2006,0)
   for a,v in ((0,0),(1,232),(2,0),(3,233),(4,0),(5,64),(6,1),(10,96),(17,3),(255,0),(252,0),(107,0)):store(a,v)
  loop=len(prog)
+ if os.getenv('EARLY'):
+  emit('2c 02 20 10 fb a2 00')
+  store(0x401,236);emit('20 00 ea')
+  store(0x401,16);emit('20 00 ea')
+  store(0x4014,2)
+  store(0x2005,0);store(0x2005,0)
  if os.getenv('PIECES'):
   emit('2c 02 20 10 fb a2 00')
   store(10,96)
@@ -82,8 +109,12 @@ def make(root,scroll):
  for line in z.read('hires.txt').decode('utf-8-sig',errors='replace').splitlines():
   if '<tile>1,4' in line and ',0F22121C,' in line and (line.startswith('<tile>') or line.startswith('[BrinstarFrame1]')):
    lines.append('<tile>0,'+line.split('<tile>1,')[1])
- if os.getenv('PIECES'):
+ if os.getenv('PIECES') or os.getenv('EARLY'):
   lines.append('<tile>0,40B,FF22121C,0,0,1,Y')
+ if os.getenv("FADE"):
+  name="DoorTransition5.png"
+  (hd/name).write_bytes(z.read(name))
+  lines.append("<background>"+name+",1,0,0,28,0,0")
  if os.getenv("FULL_WIDE"):
   for name in z.namelist():
    if name.lower().endswith(".png") and '/' not in name and '\\' not in name:
