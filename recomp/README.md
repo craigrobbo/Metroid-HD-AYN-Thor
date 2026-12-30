@@ -1,4 +1,4 @@
-# HDS Recomp 2.0 alpha 9
+# HDS Recomp 2.0 alpha 10
 
 Android ARM64 port using the cycle recompiler, upstream widescreen renderer and expanded actors. The Android host presents the top screen through ANativeWindow and feeds CPU and cartridge RAM to the existing Thor progress display. System switches between the 426×240 renderer and an experimental 852×480 texture pass. Quick saves use a separate slot and app ID from 0.11.
 
@@ -64,3 +64,9 @@ The map samples the physical cell occupied by the player, excluding adjacent cel
 System contains Game, Display, Audio, Controls and Advanced. Tap the gold bars to set volume or beam glow. The player/projectile lighting master switch is in Advanced. Audio runs at 48 kHz with band-limited APU synthesis. Clear bypasses the added tone filter. Smooth and Warm mix in progressively more low-pass filtering. Tap Buffer to cycle 65, 110 and 165 ms requests, subject to Android's buffer limits. Longer buffers can prevent dropouts at the cost of latency. Underruns are cumulative for this audio track.
 
 For desktop terrain regression, copy map_test.c to a private test build in place of the main harness when linking the host objects. The test exercises the opening corridor, including preload, and checks that adjacent terrain is inaccessible.
+
+### Alpha 10 audio mixer
+
+Under System → Audio, drag Master, Music or SFX in 10% steps. The new buses start at 100% and Master retains the old Volume preference. The mixer follows the driver's per-channel effect reservation and continuation flags before filtering, preserving shared-channel interruptions and the original balance at equal levels. It changes playback only. The game can still interrupt a music voice for a muted effect. Reset Audio restores all three levels, tone and buffer defaults.
+
+For a private desktop check, use mix_test.c as the host link harness and run it with music and SFX percentages as two arguments. The test measures peak samples during the title, idle gameplay and a beam shot. It does not write audio files.

@@ -20,6 +20,7 @@ done < ../recomp/files.txt
 patch Main.java < ../recomp/android.patch
 sed -i '/^static SDL_JoystickID/d;/^static int s_event_player/d;/^void cyc_presentation_event/,/^void nes_video_set_aspect_mode/{ /^void nes_video_set_aspect_mode/!d; }' sdk/runner/cyc/cyc_presentation.c
 python3 ../recomp/connect.py
+python3 ../recomp/mix.py
 gcc -O2 -Isdk/common sdk/recompiler/src/*.c -o codegen
 ./codegen user.nes --game game-cycle-usa.toml --cycle-accurate --output-prefix game --cycle-seed-file cyc_seeds_usa.txt
 python3 ../recomp/art.py "$pack"

@@ -27,6 +27,7 @@ int recomp_atomic_file_store(const char*path,const void*data,size_t len){
  if(fclose(fp)||!ok||rename(tmp,path)){unlink(tmp);return 0;}return 1;
 }
 
+void hds_volume(int music,int sfx);
 static int boot(const char*path){
  fx_reset();
  FILE*fp=fopen(path,"rb");if(!fp)return 0;
@@ -158,7 +159,8 @@ JNIEXPORT jboolean JNICALL API(roomPixels)(JNIEnv* env,jclass cls,jint id,jintAr
  (*env)->SetIntArrayRegion(env,pixels,0,128*120,(const jint*)room);
  return JNI_TRUE;
 }
-JNIEXPORT jint JNICALL API(frame)(JNIEnv* env,jclass cls,jint keys,jshortArray audio,jintArray stats,jboolean wide,jint effects){
+JNIEXPORT jint JNICALL API(frame)(JNIEnv* env,jclass cls,jint keys,jshortArray audio,jintArray stats,jboolean wide,jint effects,jint music,jint sfx){
+ hds_volume(music,sfx);
  int w=0,h=0;
  uint8_t pad=((keys&256)>>1)|((keys&1)<<6)|((keys&4)<<3)|((keys&8)<<1)|
              ((keys&16)>>1)|((keys&32)>>3)|((keys&64)>>5)|((keys&128)>>7);
