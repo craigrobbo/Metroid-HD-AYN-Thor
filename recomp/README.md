@@ -1,4 +1,16 @@
-# HDS Recomp 2.0 alpha 25
+# HDS Recomp 2.0 alpha 26
+
+### Alpha 26
+
+* Area handoff runs on the interruptible CPU path during elevator state 6. Map and Field accept the bank transition flag. An explored room retains an outline when terrain capture is delayed.
+* Choose Normal or Easy and press Start or double tap. Easy uses a separate quick save, 99 starting energy, a full room outline map, and a suggested next objective. Its map uses the cartridge's world grid. Detail still comes from explored rooms. Suggested objectives follow a fixed order and can be hidden with Pins.
+* Easy limits pipe checks and enemy activation outside the central play area. Long Beam and missiles can reach the outer widescreen margins in either mode.
+* Modern Movement is optional. Tap Down to crouch, repeat for Morph Ball once acquired, or press A to morph. L2 aims low, R2 high, both up. Hold Down in midair to aim below. Jump buffering and a little extra falling acceleration assist landings. Experimental poses use static aiming frames. Check muzzle alignment, movement, missiles and room boundaries on hardware.
+* B jumps, Y shoots, X toggles missiles, L1 and R1 change tabs, Select opens pause with quick save and load. This version uses a new binding profile. Choose System on the launcher to switch HD atmosphere on or off.
+
+For optional private poses, run `python3 ../recomp/poses.py /path/to/nes.png /path/to/hd.png` from tmp20 after preparation, before compiling. Use a four-pose 96×32 NES strip and a 336×336 HD sheet with 56-pixel cells. The first four rows are Power right/left and Varia right/left. Columns are level, diagonal up, diagonal down, crouch, crouch up and crouch down. Recompile the actors object after changing the NES header. Keep artwork and generated headers private.
+
+Run the host build, then `bash ../recomp/link.sh lift && ./testgame` from tmp20. Repeat with shot and shaft. The lift test seeds the Brinstar elevator and checks arrival and map capture in Norfair. Compile movement_test.c separately for the input and projectile checks.
 
 Alpha 25 fixes Brinstar terrain colours to the centre of the blue and brown connecting tunnel. A smooth background blend spans the tunnel on both screens. Other areas, sprite palettes and cartridge fades keep their existing behaviour.
 

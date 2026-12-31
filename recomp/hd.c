@@ -194,6 +194,7 @@ void hd_sprite(int x,int y,int row,int t,int attr,int hud,int native_x,const uin
  }
 }
 
+#include "stance.h"
 void hd_pose(int x,int y,int flip,int row,int pal,int behind,const uint8_t *opaque){
  if(!hd_ready)return;
 #ifndef __ANDROID__
@@ -228,6 +229,7 @@ void hd_pose(int x,int y,int flip,int row,int pal,int behind,const uint8_t *opaq
  // The standing and airborne strips have 16 extra texels of padding
  // behind the muzzle. Keep the body centred over the same world point.
  fx_player(2*x+32,2*y+32);
+ if(hds_crouch||hds_aim){stance(x+(flip?8:-8),y-(hds_crouch?4:0),flip,suit,behind,opaque);return;}
  int world=camera_x+x-85;
  // Against a wall the cartridge briefly presents a running shot while
  // standing still. Keep the standing cannon on those stationary frames.
@@ -260,8 +262,11 @@ void hd_pose(int x,int y,int flip,int row,int pal,int behind,const uint8_t *opaq
  }
 }
 
+#include "atmosphere.h"
 void hd_finish(void){
- if(!hd_ready||!fx_options){fx_reset();return;}
+ if(!hd_ready){fx_reset();return;}
+ atmosphere();
+ if(!fx_options){fx_reset();return;}
  fx_finish();
  for(int i=0;i<nhud;i++){
   HudLine u=hudlines[i];hd_sprite(u.x,u.y,u.row,u.t,u.attr,2,0,NULL,u.lo,u.hi);
@@ -274,7 +279,7 @@ void hd_finish(void){
 int hd_map(int x,int y,uint32_t *dst){
  if((unsigned)x>=32||(unsigned)y>=32||met_render_cells()->cell_x[g_ram[0x30c]&1]!=x||
     met_render_cells()->cell_y[g_ram[0x30c]&1]!=y||
-    g_ram[29]||g_ram[30]!=3||g_ram[0x74]>4||!(g_ppumask&8))return 0;
+    g_ram[29]||g_ram[30]!=3||(g_ram[0x74]&15)>4||!(g_ppumask&8))return 0;
  const uint8_t *src=met_render_room_terrain(x,y);
  if(!src)return 0;
  int base=(g_ppuctrl&16)?4096:0,solid=0;
@@ -559,7 +564,7 @@ void shaft_backdrop(uint32_t *out,int width,int height,int native_x0){
  }
 }
 int hds_field(uint32_t *dst,int fill_tiles){
- if(!field_camera||g_ram[29]||g_ram[30]!=3||!(g_ppumask&8)||g_ram[0x74]>4)return 0;
+ if(!field_camera||g_ram[29]||g_ram[30]!=3||!(g_ppumask&8)||(g_ram[0x74]&15)>4)return 0;
  if(field_x<0||field_y<0||field_x>=32*256||field_y>=32*240)return 0;
  int x=field_x/256,scroll=field_x%256,cy=field_y/240+1,off=field_y%240;
  int base=(g_ppuctrl&16)?4096:0;

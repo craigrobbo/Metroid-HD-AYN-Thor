@@ -1,5 +1,6 @@
 // Presentation only. World particles use the same camera as the widescreen tiles.
 #include "fx.h"
+#include "shot_x.h"
 #include "hd.h"
 #include "cyc_presentation.h"
 #include "cyc_ring.h"
@@ -207,7 +208,9 @@ static void weapons(void){
   // Missiles enter status 4 on impact. A shot that leaves the viewport
   // goes to zero and must never create a blast at the screen edge.
   if(state==11||((state==4)&&previous[i]==11)){
-   int x=2*wrap(s[14]-camx/2-85,256)+170;
+   int dx0=wrap(s[14]-camx/2-85,256);
+   if(g_ram[0x49]&2)dx0=shot_x(g_ram[0xfd],g_ram[0xff],s[12],s[14])+(int8_t)(g_ram[0xfd]-camx/2-85);
+   int x=2*dx0+170;
    int y=2*wrap(s[13]-camy/2,240);
    int dx=x+camx-lastx[i],dy=y+camy-lasty[i];
    int tracked=previous[i]==11&&abs(dx)<=24&&abs(dy)<=24;

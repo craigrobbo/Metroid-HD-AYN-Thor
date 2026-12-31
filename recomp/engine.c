@@ -29,7 +29,9 @@ int recomp_atomic_file_store(const char*path,const void*data,size_t len){
 
 #include "media.h"
 void hds_volume(int music,int sfx);
+#include "movement.h"
 static int boot(const char*path){
+ clear_motion(1);
  fx_reset();media_reset();
  FILE*fp=fopen(path,"rb");if(!fp)return 0;
  size_t len=131088;uint8_t*d=malloc(len);if(!d){fclose(fp);return 0;}
@@ -49,9 +51,9 @@ static int boot(const char*path){
 }
 static const uint32_t *step(uint8_t key,int *w,int *h){
  cyc_video_apply_pending();
- cyc_set_controller(0,key);
+ cyc_set_controller(0,input_frame(key));
 
- cyc_run_frame();
+ cyc_run_frame();after_frame();
  cyc_presentation_sync();metroid_ws_post_nmi(cyc_ring_frame);
  cyc_render_frame_done();
  field_camera=hd_ready=0;
@@ -144,7 +146,7 @@ JNIEXPORT jboolean JNICALL API(restore)(JNIEnv* env,jclass cls,jbyteArray raw){
   if(data){ok=cyc_state_load((uint8_t*)data,n,err,sizeof err);
    (*env)->ReleaseByteArrayElements(env,raw,data,JNI_ABORT);}
  }else ok=cyc_state_load_file(slotpath,err,sizeof err);
- if(ok){fx_reset();media_reset();cyc_presentation_sync();}
+ if(ok){clear_motion(0);fx_reset();media_reset();cyc_presentation_sync();}
  return ok;
 }
 JNIEXPORT void JNICALL API(closeCore)(JNIEnv* env,jclass cls){
@@ -182,6 +184,15 @@ JNIEXPORT jboolean JNICALL API(fieldPixels)(JNIEnv* env,jclass cls,jintArray pix
  (*env)->SetIntArrayRegion(env,pixels,0,512*384,(const jint*)field);
  return JNI_TRUE;
 }
+JNIEXPORT jbyteArray JNICALL API(worldLayout)(JNIEnv*env,jclass cls){
+ size_t size;const uint8_t*s=cyc_cart_ram(&size);
+ if(!s||size<0x1400)return NULL;
+ jbyte rooms[1024];
+ for(int i=0;i<1024;i++)rooms[i]=s[0x1000+i]<0xf0;
+ jbyteArray result=(*env)->NewByteArray(env,1024);
+ if(result)(*env)->SetByteArrayRegion(env,result,0,1024,rooms);
+ return result;
+}
 static void readout(JNIEnv* env,jintArray stats,int w,int h){
  if(stats&&(*env)->GetArrayLength(env,stats)>=137){
   const uint8_t*r=cyc_cpu_ram();
@@ -194,7 +205,7 @@ static void readout(JNIEnv* env,jintArray stats,int w,int h){
     v[11]=bytes;for(int i=0;i<bytes;i++)v[12+i]=s[0x887+i];
    }
   }
-  v[130]=r[0x74];v[131]=r[0x99];v[132]=r[0x10a];v[133]=r[0x10b];
+  v[130]=r[0x74]&15;v[131]=r[0x99];v[132]=r[0x10a];v[133]=r[0x10b];
   // MapX/Y can point at a preloaded neighbour. Use the player's physical cell.
   const MetWsCells *cells=met_render_cells();
   int nt=r[0x30c]&1;
@@ -215,6 +226,7 @@ JNIEXPORT jint JNICALL API(frame)(JNIEnv* env,jclass cls,jint keys,jshortArray a
  int w=0,h=0;
  uint8_t pad=((keys&256)>>1)|((keys&1)<<6)|((keys&4)<<3)|((keys&8)<<1)|
              ((keys&16)>>1)|((keys&32)>>3)|((keys&64)>>5)|((keys&128)>>7);
+ hds_keys=keys;hds_easy=effects&512;hds_modern=effects&1024;hds_weather=effects&2048;
  shaft_fill_enabled=(effects&256)!=0;
  hd_on=wide;fx_options=effects&15;beam_strength=(effects>>4)&7;
  const uint32_t *pixels=step(pad,&w,&h);

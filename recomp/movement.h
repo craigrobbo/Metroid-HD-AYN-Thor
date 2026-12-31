@@ -1,0 +1,81 @@
+// All inputs are sampled on the simulation thread. Leave legacy pads untouched.
+int hds_easy,hds_modern,hds_weather,hds_keys,hds_crouch,hds_aim;
+static int lowered;
+static int fresh,previous,buffered,prior_shot[3];
+static void clear_motion(int start){
+ fresh=start;previous=buffered=hds_crouch=hds_aim=0;
+}
+static int playable(const uint8_t*r){return !r[29]&&r[30]==3&&(r[768]<=5||r[768]==255);}
+static uint8_t input_frame(uint8_t key){
+ uint8_t*r=(void*)cyc_cpu_ram();lowered=0;
+ int raw=key|(hds_keys&3584),edge=raw&~previous;
+ previous=raw;hds_aim=0;
+ if(!playable(r)){hds_crouch=buffered=0;return key;}
+ int ground=r[768]==0||r[768]==255,ball=r[769]<=8;
+ if((edge&512)&&ground)key|=4;
+ else if((edge&512)&&ball)key|=8;
+ if(!hds_modern)return key;
+ for(int j=0;j<3;j++)prior_shot[j]=r[976+16*j];
+ if(edge&128)buffered=6;
+ if(ground&&buffered){key|=128;buffered=0;}
+ if(buffered){buffered--;if(r[776]<128)key&=~128;}
+ if(!ground||(key&139)||(edge&512))hds_crouch=0;
+ if(ground&&!(edge&512)&&(raw&4)){
+  key&=~4;
+  if(edge&4){
+   if(hds_crouch){hds_crouch=0;key|=4;}
+   else if(!(key&131))hds_crouch=1;
+  }
+ }
+ if(!ball){
+  int triggers=(raw>>10)&3;
+  if(triggers==3){key=(key&~4)|8;hds_crouch=0;}
+  else if(triggers){hds_aim=triggers==1?1:-1;key&=~12;}
+  else if(!ground&&(raw&4)){hds_aim=2;key&=~12;}
+ }
+ // Keep the bottom collision edge in place. Restore the standing
+ // coordinate before persistence, camera tracking and the next input.
+ if(hds_crouch&&r[769]==15&&r[781]<235){
+  r[769]=11;r[781]+=4;lowered=1;
+ }
+ return key;
+}
+static void after_frame(void){
+ uint8_t*r=(void*)cyc_cpu_ram();
+ if(lowered){
+  if(r[769]==11)r[769]=15;
+  if(r[781]>=4)r[781]-=4;
+ }
+ if(fresh&&!r[29]&&r[30]==3){
+  if(hds_easy&&r[262]==0&&r[263]==3){r[262]=0x90;r[263]=9;}
+  fresh=0;
+ }
+ if(!hds_modern||!playable(r))return;
+ // Add a little gravity after the apex, capped at the original terminal speed.
+ if((r[768]==1||r[768]==2)&&r[776]<4&&!r[0x64]&&!r[0x72]){
+  unsigned vy=r[0x312]+6;r[0x312]=vy;r[776]+=vy>>8;
+ }
+ if(!hds_aim&&!hds_crouch)return;
+ for(int j=0;j<3;j++){
+  uint8_t *p=r+976+16*j;
+  if(prior_shot[j]||!(*p==1||*p==2||*p==3||*p==11))continue;
+  int dx=(int8_t)p[9],speed=abs(dx);
+  if(!speed)continue;
+  int dy=hds_crouch?(lowered?4:8):0;
+  if(hds_aim){
+   int diag=(speed*181+128)/256;
+   p[9]=hds_aim==2?0:dx<0?-diag:diag;
+   p[8]=hds_aim==2?speed:diag*hds_aim;
+   dy+=hds_aim==2?18:8*hds_aim;
+   if(hds_aim==2){p[14]=r[782];p[12]=r[780];}
+  }
+  if(p[13]+dy>=0&&p[13]+dy<240)p[13]+=dy;
+ }
+}
+#include "shot_x.h"
+uint8_t pipe_poll(uint16_t addr,uint8_t v){
+ if(!hds_easy||v==255||addr<0x728||addr>0x740)return v;
+ const uint8_t*r=cyc_cpu_ram();
+ if((r[0x49]&2)&&(unsigned)shot_x(r[253],r[255],r[addr+4],r[addr+3])>=256)return 255;
+ return v;
+}

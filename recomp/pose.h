@@ -1,3 +1,4 @@
+extern int hds_crouch,hds_aim;
 // Included after the upstream Sprite type. Match adjacent helmet halves
 // from the same packet before replacing any of the player's body tiles.
 static int pose_x,pose_y,pose_flip,pose_row,pose_anchor,pose_palette;
@@ -17,7 +18,7 @@ static int pose_part(const Sprite *s){
 }
 static void choose_pose(const Sprite *a,int count,int tall){
  pose_anchor=-1;
- if(!hd_ready||tall)return;
+ if((!hd_ready&&!hds_crouch&&!hds_aim)||tall)return;
  // The original game rotates the four quadrants via OAM flips. Infer
  // the box once, then draw one complete frame with a fixed floor line.
  pose_row=-1;
@@ -69,3 +70,35 @@ static void choose_pose(const Sprite *a,int count,int tall){
   pose_anchor=-1;
  }
 }
+// Six-tile somersaults alternate between 16x24 and 24x16. The original
+// horizontal packet shifts two pixels either side when mirrored.
+static void spin_align(const Sprite *s,int*x,int*y){
+ if(s->hud||g_ram[768]!=1)return;
+ int t=s->tile;
+ if((t>=0x54&&t<=0x56)||(t>=0x64&&t<=0x66))*x+=(s->attr&64)?2:-2;
+ if(t==0x52||t==0x53||t==0x62||t==0x63||t==0x72||t==0x73)*y+=(s->attr&128)?-1:1;
+}
+#if __has_include("user_poses.h")
+#include "user_poses.h"
+static int custom_nes(void){return pose_row!=12&&(hds_aim||hds_crouch);}
+static void nes_pose(uint32_t*out,int width,int left,const uint8_t*opaque,int attr){
+ int frame=hds_aim<0?2:hds_aim?3:1;
+ for(int v=0;v<32;v++)for(int u=0;u<24;u++){
+  int x=left+pose_x+4+(pose_flip?u:23-u),y=pose_y+v-(hds_crouch?4:0);
+  if((unsigned)x>=width||(unsigned)y>=240||((attr&32)&&opaque[y*width+x]))continue;
+  int i=user_pose[v*96+frame*24+u];
+  // Lower the shoulder with the crouch, then place the selected
+  // forearm relative to it. A vertical shot pivots the level arm.
+  if(hds_crouch&&hds_aim){
+   i=user_pose[v*96+24+u];
+   if(u>=12&&v>=14&&v<26)i=user_pose[(v-8)*96+frame*24+u];
+  }else if(hds_aim==2&&u>=12&&v>=8&&v<20){
+   i=(u>=12&&u<16&&v<19)?user_pose[(31-u)*96+24+v+2]:0;
+  }
+  if(i)out[y*width+x]=g_nes_palette[g_ppu_pal[16+4*pose_palette+i]&63];
+ }
+}
+#else
+static int custom_nes(void){return 0;}
+#define nes_pose(...) ((void)0)
+#endif
