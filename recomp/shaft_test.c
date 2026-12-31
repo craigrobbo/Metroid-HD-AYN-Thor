@@ -180,6 +180,23 @@ int main(){
    shaft_fill_enabled=0;
   }
  }
+ // Look down from the corridor, then across from the shaft below it.
+ // The 85 overlapping pixels must show the same stepped boundary.
+ for(int hd=0;hd<2;hd++){
+  hd_on=hd;hd_ready=0;shaft_shift=0;
+  hd_begin(14*256,3*240,426);
+  assert(hds_field(view,1)==192);
+  memset(shaft_rows,0,sizeof shaft_rows);
+  hd_begin(13*256,4*240,426);
+  shaft_backdrop(buf,426,240,85);
+  int match=0;
+  for(int y=0;y<192;y++)for(int x=0;x<85;x++){
+   uint32_t top=hd?hd_pixels[2*y*852+2*(341+x)]:buf[y*426+341+x];
+   match+=!((top^view[2*y*512+2*x])&0xffffff);
+  }
+  printf("vertical overlap hd %d match %d/16320\n",hd,match);fflush(stdout);
+  assert(match==85*192);
+ }
  // Model a left exit one room above the shaft with an acid pool in
  // the connected room. Check the pool cannot bleed through solid columns.
  cells->cell_x[0]=11;cells->cell_y[0]=10;

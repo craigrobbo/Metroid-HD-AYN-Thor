@@ -367,6 +367,60 @@ static unsigned pool_offset(int tx,int ty){
 static inline uint32_t pool_texel(const uint32_t *art,int u,int v,unsigned offset){
  return art[((v+(offset>>4))&15)*16+((u+offset)&15)];
 }
+static void fill_course(FillCourse *out,const uint8_t *src,int cx,int cy,int row){
+ unsigned seed=1u+((unsigned)area*1024+cy*32+cx)*16+row;
+ fill_pick(&seed);
+ for(int b=0;b<16;b++){
+  out->block[b]=b;
+  if(row)fill_pick(&seed); // Keep the established block order.
+ }
+ if(!row||!src)return;
+ int start=0;
+ for(int b=0;b<=16;b++){
+  const uint8_t *p=src+896+2*b;
+  if(b<16&&!wet_block(p)&&p[0]!=255&&p[1]!=255&&p[32]!=255&&p[33]!=255)continue;
+  for(int end=b-1;end>start;end--){
+   int k=start+fill_pick(&seed)%(end-start+1);
+   uint8_t tmp=out->block[end];out->block[end]=out->block[k];out->block[k]=tmp;
+  }
+  start=b+1;
+ }
+}
+
+// Both views resolve the same empty world cell below a connected room.
+// Each column keeps its floor for several courses, then becomes shaft rock.
+typedef struct {
+ const uint8_t *wall;
+ int col;
+ uint8_t depth[16],donor[15][16];
+} Underpass;
+static void underpass_init(Underpass *join,int cx,int cy,int right){
+ int adj=cx+(right?1:-1);
+ if(cy<1||cy>=32||(unsigned)adj>=32||field_zone(adj,cy-1)!=field_zone(cx,cy-1)||
+    !(shaft_doors(cx,cy-1)&(right?1:2))||!(shaft_doors(adj,cy-1)&(right?2:1))||
+    !shaft_open(adj,cy-1)||(shaft_doors(adj,cy)&(right?2:1)))return;
+ const uint8_t *wall=field_next(adj,cy);
+ if(!wall)return;
+ int col=right?0:30,n=0,choices[15];
+ for(int b=0;b<15;b++){
+  const uint8_t *p=wall+b*64+col;
+  if(p[0]!=255&&p[1]!=255&&p[32]!=255&&p[33]!=255&&!wet_block(p))choices[n++]=b;
+ }
+ if(!n)return;
+ join->wall=wall;join->col=col;
+ for(int d=0;d<16;d++){
+  unsigned seed=1u+((area*1024+cy*32+cx)*16+d);
+  fill_pick(&seed);
+  join->depth[d]=3+fill_pick(&seed)%5;
+  for(int b=0;b<15;b++)join->donor[b][d]=choices[fill_pick(&seed)%n];
+ }
+}
+static void underpass_tile(const Underpass *join,const uint8_t *floor,int column,int row,int *t,int *pal){
+ int d=column/2,b=row/2;
+ if(!join->wall||b>=15||b<join->depth[d]||*t==255||wet_block(floor+896+2*d))return;
+ int u=join->col+(column&1),v=2*join->donor[b][d]+(row&1);
+ *t=join->wall[v*32+u];*pal=tile_palette(join->wall,u,v);
+}
 // Synthesise only the hidden margin. Never write to terrain, priority,
 // collision, guest actor or map data. Anchor blocks to the room, not time.
 void shaft_backdrop(uint32_t *out,int width,int height,int native_x0){
@@ -383,6 +437,9 @@ void shaft_backdrop(uint32_t *out,int width,int height,int native_x0){
   for(int left=0;left<2&&src;left++){
    if(shaft_rows[first]&(left?2:1))continue;
    const uint8_t *above=pool_above(x,cy,left);
+   int cx=x+(left?-1:1);
+   Underpass join={0};
+   if(above&&!field_next(cx,cy))underpass_init(&join,cx,cy,left);
    int col=left?0:30,choices[15],count=0;
    for(int b=0;b<15;b++){
     const uint8_t *p=src+b*64+col;
@@ -390,6 +447,8 @@ void shaft_backdrop(uint32_t *out,int width,int height,int native_x0){
    }
    for(int b=0;b<15;b++){
     if(top+16*b>=end||top+16*b+16<=first)continue;
+    FillCourse course;
+    if(join.wall)fill_course(&course,above,cx,cy,b);
     for(int d=0;d<6;d++){
      unsigned seed=1+((((area*32+cy)*32+x)*2+left)*16+b)*8+d;
      fill_pick(&seed);
@@ -404,6 +463,14 @@ void shaft_backdrop(uint32_t *out,int width,int height,int native_x0){
       for(int part=0;part<2;part++){
        int y0=top+b*16+part*8,ty=donor*2+part,tx=col+half;
        int t=src[ty*32+tx],pal=tile_palette(src,tx,ty);
+       if(join.wall){
+        int u=2*course.block[ax/2]+(ax&1),v=28+part;
+        int ft=above[v*32+u],fp=tile_palette(above,u,v);
+        if(ft!=255){
+         underpass_tile(&join,above,ax,b*2+part,&ft,&fp);
+         t=ft;pal=fp;
+        }
+       }
        if(water>=0){t=water;pal=tile_palette(above,ax,29);}
        if(t==255)continue;
        const uint32_t *art=hd_ready?find_tile(0,pal,t,0):NULL;
@@ -433,25 +500,6 @@ void shaft_backdrop(uint32_t *out,int width,int height,int native_x0){
   first=end;
  }
 }
-static void fill_course(FillCourse *out,const uint8_t *src,int cx,int cy,int row){
- unsigned seed=1u+((unsigned)area*1024+cy*32+cx)*16+row;
- fill_pick(&seed);
- for(int b=0;b<16;b++){
-  out->block[b]=b;
-  if(row)fill_pick(&seed); // Keep the established block order.
- }
- if(!row||!src)return;
- int start=0;
- for(int b=0;b<=16;b++){
-  const uint8_t *p=src+896+2*b;
-  if(b<16&&!wet_block(p)&&p[0]!=255&&p[1]!=255&&p[32]!=255&&p[33]!=255)continue;
-  for(int end=b-1;end>start;end--){
-   int k=start+fill_pick(&seed)%(end-start+1);
-   uint8_t tmp=out->block[end];out->block[end]=out->block[k];out->block[k]=tmp;
-  }
-  start=b+1;
- }
-}
 int hds_field(uint32_t *dst,int fill_tiles){
  if(!field_camera||g_ram[29]||g_ram[30]!=3||!(g_ppumask&8)||g_ram[0x74]>4)return 0;
  if(field_x<0||field_y<0||field_x>=32*256||field_y>=32*240)return 0;
@@ -460,8 +508,7 @@ int hds_field(uint32_t *dst,int fill_tiles){
  // A horizontal camera may straddle two rooms. Resolve the lower cell
  // independently on each side, including when the floor above is solid.
  const uint8_t *room[2]={0},*floor[2]={0};
- // Continue the real shaft wall a few blocks into synthetic floor only.
- const uint8_t *border[2][2]={{0}};
+ Underpass border[2][2]={0};
  int fill_start[2]={0};
  FillCourse course[2];
  int count=scroll&&x<31?2:1;
@@ -470,12 +517,7 @@ int hds_field(uint32_t *dst,int fill_tiles){
   if(fill_tiles&&!room[i]){
    int cx=x+i;
    floor[i]=met_render_room_terrain(cx,cy-1);
-   for(int right=0;right<2;right++){
-    int adj=cx+(right?1:-1);
-    if((unsigned)adj<32&&field_zone(adj,cy-1)==field_zone(cx,cy-1)&&
-       (shaft_doors(cx,cy-1)&(right?1:2))&&(shaft_doors(adj,cy-1)&(right?2:1))&&
-       shaft_open(adj,cy-1))border[i][right]=field_next(adj,cy);
-   }
+   if(floor[i])for(int right=0;right<2;right++)underpass_init(&border[i][right],cx,cy,right);
   }
  }
  int actor_rows=room[0]&&!scroll&&!(g_ram[0x49]&2)?192:0;
@@ -516,21 +558,8 @@ int hds_field(uint32_t *dst,int fill_tiles){
      EdgeTile edge=edge_tiles[1][(px+(scroll&7))/8];
      if(edge.valid){liquid=liquid_body(edge.tile);tint=edge.palette;}
     }
-    int right=column>=16;
-    const uint8_t *wall=border[side][right];
-    if(wall&&src&&liquid<0&&t!=255&&depth>=16&&depth<240){
-     int distance=right?15-column/2:column/2;
-     unsigned seed=1u+((cy*32+x+side)*16+depth/16)*2+right;
-     fill_pick(&seed);
-     int extent=depth<32?1:1+fill_pick(&seed)%3;
-     int col=right?0:30,row=(depth/16)*2;
-     const uint8_t *block=wall+row*32+col;
-     if(distance<extent&&!wet_block(block)&&block[0]!=255&&block[1]!=255&&
-        block[32]!=255&&block[33]!=255&&!wet_block(src+896+(column&~1))){
-      int u=col+(column&1),v=row+((depth/8)&1);
-      t=wall[v*32+u];pal=tile_palette(wall,u,v);
-     }
-    }
+    int right=border[side][0].wall?(border[side][1].wall&&column>=16):1;
+    if(src&&liquid<0)underpass_tile(&border[side][right],src,column,depth/8,&t,&pal);
     if(liquid>=0){t=liquid;pal=tint;offset=pool_offset((field_x+px)/8,(field_y+240+j)/8);}
    }
    // An empty cell shows only the unshaded backdrop when fill is off.

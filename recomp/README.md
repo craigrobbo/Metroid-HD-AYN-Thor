@@ -1,6 +1,6 @@
-# HDS Recomp 2.0 alpha 21
+# HDS Recomp 2.0 alpha 22
 
-Alpha 21 keeps closed shaft margins attached during horizontal door scrolling. Below a connected doorway, one to three blocks of the neighbouring shaft wall extend into synthetic floor after the first course. Real lower rooms and liquids take priority. The lower camera remains centred.
+Alpha 22 shares the vertical fill below connected doorways between Field and the shaft margins. Floor blocks extend down three to seven courses per column before changing to shaft rock. The boundary stays fixed when switching views. Real lower rooms and liquids retain priority.
 
 Android ARM64 port using the cycle recompiler, upstream widescreen renderer and expanded actors. The Android host presents the top screen through ANativeWindow and feeds CPU and cartridge RAM to the existing Thor progress display. System switches between the 426×240 renderer and an experimental 852×480 texture pass. Quick saves use a separate slot and app ID from 0.11.
 
