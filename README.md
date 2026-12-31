@@ -34,9 +34,21 @@ The current development direction includes:
 
 These enhancements are under active development; coverage and behaviour may vary by room and build.
 
-## What we want to preserve
+## Preserving the original Metroid experience
 
-This is not a replacement campaign or a redesign of Zebes. The goal is to retain the original exploration, room layout, progression, enemies, bosses, secrets, atmosphere and challenge. The map is intended to reward discovery rather than reveal everything in advance. Enhancements should complement the original game, not remove its identity.
+Metroid HDS is built around a simple philosophy: **modernise the experience, not the game itself.**
+
+The original 1986 Metroid established a unique sense of isolation, mystery, exploration and discovery. Rather than reinventing that experience, Metroid HDS aims to enhance it through modern hardware, richer visuals and thoughtful quality-of-life improvements, whilst remaining faithful to what made the original so special.
+
+The original world of Zebes, its interconnected environments, enemies, bosses, secrets, item progression and non-linear exploration remain at the heart of the project. There is no intention to replace the original campaign, simplify its challenges or fundamentally change how the game is played.
+
+Even the new dual-screen mapping system has been designed with this philosophy in mind. The world gradually reveals itself as you explore, equipment appears as you acquire it, and discoveries are earned through gameplay rather than presented to you from the beginning.
+
+Widescreen environments, HD artwork, atmospheric effects and the dedicated secondary display are intended to deepen immersion, not distract from the original experience.
+
+Ultimately, Metroid HDS aims to offer a fresh way to experience a classic, whether you are returning to Zebes after decades away or discovering it for the very first time.
+
+**Enhanced, not replaced. Modernised, not reinvented. Still Metroid.**
 
 ## Download and installation
 
