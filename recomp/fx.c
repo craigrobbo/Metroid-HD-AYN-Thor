@@ -114,7 +114,7 @@ void fx_heat(uint32_t *pixels,int width,int height,const int *pools,int origin){
  int wave[H+64],phase[W],gain[W],surface[W];
  for(int d=0;d<H+64;d++){
   float a=1.f-.75f*d/(H+64);
-  wave[d]=a*(304*sinf(.071f*d+27*t)+154*sinf(.131f*d+41*t));
+  wave[d]=a*1.08f*(304*sinf(.071f*d+27*t)+154*sinf(.131f*d+41*t));
  }
  for(int x=0;x<width;x++){
   int dist=0;

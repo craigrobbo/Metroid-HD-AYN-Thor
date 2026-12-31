@@ -14,7 +14,7 @@ static void stance(int row,int x,int y,int flip,int suit,int behind,const uint8_
   // the level barrel in its local coordinates so both diagonals have
   // the same rounded rim and shadow, including the kneeling frames.
   const uint32_t *level=user_hd+(suit&2)*56*336;
-  int air=g_ram[768]==2||(g_ram[768]==1&&g_ram[788]==24);
+  int air=g_ram[768]==2||(g_ram[768]==1&&(g_ram[788]==24||g_ram[776]));
   int running=!air&&(row==1||row==3||row==11||g_ram[768]==1);
   int stride=(camera_x+x-85+(flip?-8:8))*(flip?1:-1);
   int f=air?((cyc_ring_frame%35)*2+1)/7:((stride%50+50)%50)/5;
@@ -47,7 +47,15 @@ static void stance(int row,int x,int y,int flip,int suit,int behind,const uint8_
   return;
  }
 #endif
- const uint32_t *s=wall+6*PANEL+(suit*800+128)*640;
+ // The airborne firing strip has the shoulder and helmet in the
+ // same coordinate system as the rise, apex and descent strips.
+ int down=hds_aim==2;
+ int vy=(int8_t)g_ram[776];
+ int phase=vy< -1?0:vy>0?2:1;
+ int frame=down?((cyc_ring_frame%35)*2+1)/7:0;
+ const uint32_t *atlas=wall+6*PANEL+suit*800*640+frame*64;
+ const uint32_t *s=atlas+(down?7+phase:2)*64*640;
+ const uint32_t *legs=atlas+(4+phase)*64*640;
  for(int j=0;j<64;j++)for(int i=0;i<64;i++){
   int px=x*2+(flip?63-i:i),py=y*2+j;
   if((unsigned)px>=852||(unsigned)py>=480||(behind&&opaque[py/2*426+px/2]))continue;
@@ -64,6 +72,7 @@ static void stance(int row,int x,int y,int flip,int suit,int behind,const uint8_
   }
   uint32_t c=0;
   if((unsigned)v<64&&(unsigned)u<64&&!(u<42&&v>=13&&v<=25))c=s[v*640+u];
+  if(down&&j>=31)c=legs[j*640+i];
   int dx=i-42,dy=j-21-(hds_crouch?16:0);
   int a=hds_aim==2?42-dy:hds_aim?42+((181*dx-181*hds_aim*dy+128)>>8):i;
   int b=hds_aim==2?21+dx:hds_aim?21+((181*dy+181*hds_aim*dx+128)>>8):21+dy;

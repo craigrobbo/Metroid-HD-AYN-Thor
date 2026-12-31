@@ -1,4 +1,9 @@
-# HDS Recomp 2.0 alpha 29
+# HDS Recomp 2.0 alpha 30
+
+### Alpha 30
+
+- Straight-down fire now uses airborne poses through the jump and fall in HD and NES modes.
+- Increased heat shimmer displacement by 8% without changing its timing or range.
 
 ### Alpha 29
 

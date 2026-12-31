@@ -119,13 +119,32 @@ static void nes_pose(uint32_t*out,int width,int left,const uint8_t*opaque,int at
   int i=user_pose[v*96+frame*24+u];
   // Lower the shoulder with the crouch, then place the selected
   // forearm relative to it. A vertical shot pivots the level arm.
-  if(hds_crouch&&hds_aim){
+  if(hds_aim==2){
+   i=user_pose[v*96+u];
+   if(u>=12&&v>=8)i=0;
+   // The cartridge builds its jump from three hip tiles and one
+   // boot. Sample that packet in the facing-right reference pose.
+   if(v>=16){
+    int col=(u+4)/8;
+    int tile=v<24?(col==0?8:col==1?7:col==2?0x22:-1):(col==2?0x32:-1);
+    i=0;
+    if(tile>=0){
+     int addr=((g_ppuctrl&8)?4096:0)+tile*16+(v&7),bit=(u+4)&7;
+     int ci=((g_chr_ram[addr]>>bit)&1)|(((g_chr_ram[addr+8]>>bit)&1)<<1);
+     i=ci<2?ci:5-ci;
+    }
+   }
+   // Pivot the barrel over the knee, retaining the tip.
+   if(u>=12&&u<16&&v>=8&&v<=20){
+    int arm=user_pose[(23-u)*96+v+1];
+    if(arm)i=arm;
+   }
+  }else if(hds_crouch&&hds_aim){
    i=user_pose[v*96+24+u];
    if(u>=12&&v>=14&&v<26)i=user_pose[(v-8)*96+frame*24+u];
-  }else if(hds_aim==2&&u>=12&&v>=8&&v<20){
-   i=(u>=12&&u<16&&v<19)?user_pose[(31-u)*96+24+v+2]:0;
+
   }
-  if(!hds_crouch&&hds_aim&&v>=17&&!(hds_aim>0&&u>=17&&v<22)){
+  if(!hds_crouch&&hds_aim&&hds_aim!=2&&v>=17&&!(hds_aim>0&&u>=17&&v<22)){
    // Use the three supplied running packets' stride positions and tuck
    // the trailing boot during ascent. Mirror after sampling.
    int stride=g_ram[771],vy=(int8_t)g_ram[776];

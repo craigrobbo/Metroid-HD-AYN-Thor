@@ -27,4 +27,7 @@ int main(void){
  ram[768]=0;hds_keys=0;assert(input_frame(1)==4);
  clear_motion(0);assert(input_frame(128)==128);
  ram[768]=2;ram[776]=252;ram[0x312]=64;after_frame();assert(ram[0x312]==28);
+ clear_motion(0);hds_keys=0;ram[768]=2;ram[776]=2;assert(input_frame(68)==64&&hds_aim==2);
+ ram[768]=1;ram[776]=0;ram[788]=0;input_frame(69);assert(!hds_aim);
+ ram[788]=24;input_frame(68);assert(hds_aim==2);
 }

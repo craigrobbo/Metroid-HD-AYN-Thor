@@ -39,7 +39,7 @@ static uint8_t input_frame(uint8_t key){
   int triggers=(raw>>10)&3;
   if(triggers==3){key=(key&~4)|8;hds_crouch=0;}
   else if(triggers){hds_aim=triggers==1?1:-1;key&=~12;}
-  else if(!ground&&(raw&4)){hds_aim=2;key&=~12;}
+  else if(!ground&&!running&&(raw&4)){hds_aim=2;key&=~12;}
  }
  // Keep the bottom collision edge in place. Restore the standing
  // coordinate before persistence, camera tracking and the next input.
