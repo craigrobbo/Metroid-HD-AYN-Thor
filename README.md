@@ -13,13 +13,13 @@ Actual gameplay captured on the AYN Thor, showing both displays.
 | Exploration in Norfair | Samus equipment |
 | :---: | :---: |
 | <img src="norfair-map.webp" width="420" alt="Norfair gameplay and detailed map"> | <img src="equipment.webp" width="420" alt="Samus equipment and collection progress"> |
-| Detailed map with explored terrain and player tracking. | Collected weapons, movement upgrades and completion percentage. |
+| Exploring Norfair with new particle effects and heat haze that bring its volcanic surroundings to life. | A new equipment and upgrade collection screen inspired by Super Metroid and Metroid: Zero Mission. |
 | **Brinstar exploration** | **Dual-screen Field Mode** |
 | <img src="brinstar-map.webp" width="420" alt="Brinstar starting room and fog of war map"> | <img src="field-mode.webp" width="420" alt="Extended vertical gameplay"> |
-| Discover the world room by room. | Extend the visible environment onto the lower screen. |
-| **Elevator departure** | **Elevator transition** |
+| The opening area of Brinstar, showcasing the widescreen presentation and new HD textures. | Field Mode extends the play area across both displays, alongside the new eight-directional aiming system. |
+| **Down to Norfair** | **Elevator transition** |
 | <img src="elevator.webp" width="420" alt="Extended elevator shaft"> | <img src="elevator-transition.webp" width="420" alt="Elevator arriving in a new area"> |
-| View the shaft below Samus. | See the environment across both displays. |
+| Both screens follow Samus down the elevator shaft, showcasing the scrolling parallax backgrounds. | See the environment across both displays. |
 
 ## What Metroid HDS adds
 
