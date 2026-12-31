@@ -343,19 +343,12 @@ unsigned shaft_mask(int x,int y,int horizontal){
  // Always protect the side facing the moving viewport.
  return doors?(doors|(shaft_shift<0?1:shaft_shift>0?2:0)):3;
 }
-// A pool above an empty margin can continue only from a real shaft exit.
-// Stop looking at the first connected room, a break or an area change.
+// Only the immediately preceding cell can supply a synthetic pool.
 static const uint8_t *pool_above(int x,int y,int left){
- int adjacent=x+(left?-1:1);
- if((unsigned)adjacent>=32)return NULL;
- size_t len=0;const uint8_t *ram=cyc_cart_ram(&len);
- if(!ram||len<0x1400)return NULL;
- for(int i=y-1;i>=0;i--){
-  if(field_zone(x,i)!=field_zone(x,y)||ram[0x1000+i*32+x]>=0xf0)break;
-  if(shaft_doors(x,i)&(left?2:1))
-   return met_render_room_terrain(adjacent,i);
- }
- return NULL;
+ int adj=x+(left?-1:1);
+ if(!y||(unsigned)adj>=32||field_zone(x,y)!=field_zone(x,y-1)||
+    !(shaft_doors(x,y-1)&(left?2:1)))return NULL;
+ return met_render_room_terrain(adj,y-1);
 }
 // Offset the repeating speckles inside liquid body tiles. Use fixed
 // world coordinates so the offsets survive scroll, reversals and animation.
@@ -421,6 +414,32 @@ static void underpass_tile(const Underpass *join,const uint8_t *floor,int column
  int u=join->col+(column&1),v=2*join->donor[b][d]+(row&1);
  *t=join->wall[v*32+u];*pal=tile_palette(join->wall,u,v);
 }
+// Depth in 16-pixel courses. Both views sample the same world column.
+static int pool_courses(int cx,int cy,int column){
+ unsigned seed=1u+((area*1024+cy*32+cx)*16+column/2);
+ fill_pick(&seed);
+ return 2+fill_pick(&seed)%3;
+}
+// For pools away from a shaft, use a complete dry block from this room.
+static int bed_block(const uint8_t *src,int column,int row){
+ if(!src)return -1;
+ for(int y=28;y>=0;y-=2)for(int i=0;i<16;i++){
+  int x=(column/2+row/2*5+i)%16*2;
+  const uint8_t *p=src+y*32+x;
+  if(p[0]!=255&&p[1]!=255&&p[32]!=255&&p[33]!=255&&!wet_block(p))return y*32+x;
+ }
+ return -1;
+}
+static void pool_bed(const Underpass *join,const uint8_t *floor,int column,int row,int *t,int *pal){
+ const uint8_t *src=floor;
+ int pos;
+ if(join->wall&&row<30){
+  src=join->wall;pos=join->donor[row/2][column/2]*64+join->col;
+ }else pos=bed_block(src,column,row);
+ if(pos<0){*t=255;*pal=0;return;}
+ int u=pos%32+(column&1),v=pos/32+(row&1);
+ *t=src[v*32+u];*pal=tile_palette(src,u,v);
+}
 // Synthesise only the hidden margin. Never write to terrain, priority,
 // collision, guest actor or map data. Anchor blocks to the room, not time.
 void shaft_backdrop(uint32_t *out,int width,int height,int native_x0){
@@ -460,6 +479,8 @@ void shaft_backdrop(uint32_t *out,int width,int height,int native_x0){
       if(start+8<=0||start>=width)continue;
       int ax=left?30-2*d+half:2*d+half;
       int water=above?liquid_body(above[928+ax]):-1;
+      int bed=water>=0&&b>=pool_courses(cx,cy,ax);
+      if(bed)water=-1;
       for(int part=0;part<2;part++){
        int y0=top+b*16+part*8,ty=donor*2+part,tx=col+half;
        int t=src[ty*32+tx],pal=tile_palette(src,tx,ty);
@@ -471,6 +492,7 @@ void shaft_backdrop(uint32_t *out,int width,int height,int native_x0){
          t=ft;pal=fp;
         }
        }
+       if(bed&&join.wall)pool_bed(&join,above,ax,b*2+part,&t,&pal);
        if(water>=0){t=water;pal=tile_palette(above,ax,29);}
        if(t==255)continue;
        const uint32_t *art=hd_ready?find_tile(0,pal,t,0):NULL;
@@ -560,7 +582,9 @@ int hds_field(uint32_t *dst,int fill_tiles){
     }
     int right=border[side][0].wall?(border[side][1].wall&&column>=16):1;
     if(src&&liquid<0)underpass_tile(&border[side][right],src,column,depth/8,&t,&pal);
-    if(liquid>=0){t=liquid;pal=tint;offset=pool_offset((field_x+px)/8,(field_y+240+j)/8);}
+    if(liquid>=0&&depth/16>=pool_courses(x+side,cy+(fill_start[side]!=0),column))
+     pool_bed(&border[side][right],src,column,depth/8,&t,&pal);
+    else if(liquid>=0){t=liquid;pal=tint;offset=pool_offset((field_x+px)/8,(field_y+240+j)/8);}
    }
    // An empty cell shows only the unshaded backdrop when fill is off.
    if(fill&&!fill_tiles){t=255;pal=0;}

@@ -522,7 +522,7 @@
      if(second==null&&board.getVisibility()!=0)board.setVisibility(0);
      else if(second==null&&board.tab==2){board.tab=0;board.setVisibility(8);}
 -    else board.tab=(board.tab+1)%3;
-+    else board.chooseTab((board.tab+1)%(second==null?3:4));
++    else board.chooseTab(board.nextTab());
     }
 -   if(action==6){board.remap=false;board.tab=0;board.setVisibility(0);board.tracking(!board.follow);}
 +   if(action==6){board.chooseTab(0);board.setVisibility(0);board.tracking(!board.follow);}
@@ -540,7 +540,7 @@
 +  }
    stick=(x<-.5?64:x>.5?128:0)|(y<-.5?16:y>.5?32:0);return true;
   }
-@@ -451,10 +583,36 @@
+@@ -451,10 +583,44 @@
    final Paint p=new Paint(3);
    final Typeface face=Typeface.create("sans-serif-condensed",1);
 -  int tab,select,mode;boolean remap;
@@ -552,6 +552,14 @@
 +  int[] fieldBuffer;
 +  Bitmap fieldImage;
 +  boolean fieldReady;
++  // Keep internal IDs stable when a secondary display disconnects.
++  final int[] dualOrder={0,3,1,2};
++  int tabAt(int slot){return second==null?slot:dualOrder[slot];}
++  int nextTab(){
++   int count=second==null?3:4;
++   for(int i=0;i<count;i++)if(tabAt(i)==tab)return tabAt((i+1)%count);
++   return 0;
++  }
 +  void chooseTab(int next){
 +   fieldGeneration++;fieldReady=false;remap=false;confirm=0;tab=next;invalidate();
 +  }
@@ -580,7 +588,7 @@
 +  final String[] tabs={"MAP","SAMUS","SYSTEM","FIELD"};
    final String[] gears={"Bombs","High jump","Long beam","Screw attack","Morph ball","Varia suit","Wave beam","Ice beam"};
    Board(Context c){super(c);setBackgroundColor(ink);p.setTypeface(face);}
-@@ -501,154 +659,143 @@
+@@ -501,154 +667,143 @@
     if(!lettering(c,name,x,y,size,width))text(c,name,x,y+size*.34f,size+2,WHITE);
    }
 +  final int cyan=0xff48f4ff,mint=0xff5affa5,black=0xff020617,steel=0xff2367d8;
@@ -841,22 +849,22 @@
 +   if(tab==0)chart(c);else if(tab==1)suit(c,px<0?0:s);else if(remap)controls(c,-1);else system(c);
 +   int count=second==null?3:4,step=780/count;
 +   for(int i=0;i<count;i++){
-+    int x=10+step*i;boolean active=tab==i;
++    int x=10+step*i,id=tabAt(i);boolean active=tab==id;
 +    facet(c,x,538,step-5,55,11,active?cyan:navy,active?WHITE:steel);
 +    box(c,x+12,541,step-29,2,active?WHITE:blue);
 +    box(c,x+13,587,step-31,2,active?blue:line);
 +    if(active)dot(c,x+32,566,19,navy);
-+    if(i==3){
++    if(id==3){
 +     stroke(c,x+32,555,x+32,577,3,ice);
 +     stroke(c,x+23,568,x+32,577,3,ice);stroke(c,x+41,568,x+32,577,3,ice);
-+    }else icon(c,i==0?12:i==1?10:13,x+32,566,30);
-+    label(c,i==2&&remap?"‹ SYSTEM":tabs[i],x+step/2+21,566,18,step-64,active?ink:ice);
++    }else icon(c,id==0?12:id==1?10:13,x+32,566,30);
++    label(c,id==2&&remap?"‹ SYSTEM":tabs[id],x+step/2+21,566,18,step-64,active?ink:ice);
 +   }
 +   if(!remap&&SystemClock.uptimeMillis()<until){facet(c,60,76,680,46,10,navy,GOLD);text(c,message,400,106,19,GOLD);}
 +   postInvalidateDelayed(100);
    }
    void controlAction(int i){
-@@ -700,45 +847,111 @@
+@@ -700,45 +855,111 @@
     p.setColor(WHITE);p.setFilterBitmap(k<1);c.drawBitmap(bitmap,null,new RectF(x-dx,y-dy,x+dx,y+dy),p);p.setFilterBitmap(true);
    }
 -  void suit(Canvas c,int s){
@@ -972,7 +980,7 @@
 +    key(c,!textures?"NES / HD OFF":packAudio?"HD AUDIO":"NES AUDIO",253,452,271,54,textures&&packAudio);
 +    key(c,"RESET AUDIO",543,452,242,54,false);
 +   }else{
-+    setting(c,0,"VERSION","ALPHA 22",false);
++    setting(c,0,"VERSION","ALPHA 23",false);
 +    setting(c,1,"UNDERRUNS",""+underruns,false);
 +    setting(c,2,"OUTPUT",data[7]+" X "+data[8],false);
 +    setting(c,3,"WIDE FRAMES",""+data[136],false);
@@ -1007,7 +1015,7 @@
 -   return y+48;
    }
    void pickPin(float x,float y){
-@@ -746,46 +959,179 @@
+@@ -746,46 +967,179 @@
     for(int i=1;i<48;i++){
      if(!marker(i))continue;
 -    float dx=pinX(i)-x,dy=oy+Nav.y[i]*ay-y;
@@ -1147,7 +1155,7 @@
 +     systemTouch(x,fy);
 +    }else if(drag)return true;
 +    else if(y>=538&&x>=10&&x<790){
-+     chooseTab((int)(x-10)/(second==null?260:195));capture=-1;
++     chooseTab(tabAt((int)(x-10)/(second==null?260:195)));capture=-1;
 +    }else if(tab==0){
 +     if(y>=475&&x>540)tracking(!follow);
 +     else if(x>=718&&y>=73&&y<=251){
@@ -1215,7 +1223,7 @@
 +  final String[] system={"Controls","Artwork","Back"};
    final String[] images={"Title background","Standard portrait","Varia portrait","Restore defaults","Back"};
    final String[] hints={"Choose a title image. A landscape crop works best.","Use one standing pose with a transparent background.","Shown when the Varia suit is active.","Remove custom pictures and use available HD pack artwork.","Return to System"};
-@@ -808,12 +1154,11 @@
+@@ -808,12 +1162,11 @@
      }else back();
     }else if(page==2){
 -    if(i==0)change(4);else if(i==1)change(3);else if(i==2)launch(true);else back();
@@ -1233,20 +1241,20 @@
 +    case 4:change(0);break;
     }
     invalidate();
-@@ -822,4 +1167,5 @@
+@@ -822,4 +1175,5 @@
     if(code!=96&&code!=97&&code!=66&&code!=23&&code!=108&&(code<19||code>22))return false;
     if(!first||busy)return true;
 +   if(code==108&&page<=1){if(page==0)change(1);choose(0);return true;}
     if(code==97){if(page>0)back();}
     else if(code>=19&&code<=22){
-@@ -903,5 +1249,5 @@
+@@ -903,5 +1257,5 @@
      if(!lettering(c,"PRESS START",640,py,26,380))text(c,"P R E S S    S T A R T",640,py+11,30,WHITE);
      box(c,0,660,1280,60,hd?0x65020310:0xe5020310);
 -    text(c,note.isEmpty()?"M E T R O I D   H D S       /       0.11       •       A Y N   T H O R":note,640,698,18,ice);
-+    text(c,note.isEmpty()?"M E T R O I D   H D S       /       2.0   ALPHA   22       •       A Y N   T H O R":note,640,698,18,ice);
++    text(c,note.isEmpty()?"M E T R O I D   H D S       /       2.0   ALPHA   23       •       A Y N   T H O R":note,640,698,18,ice);
      return;
     }
-@@ -917,6 +1263,6 @@
+@@ -917,6 +1271,6 @@
     if(page==3&&index<3&&picture(index)!=null)image(c,picture(index),330,487,414,186);
     else{
 -    text(c,rom?"CARTRIDGE   /   READY":"CARTRIDGE   /   EMPTY",330,431,21,rom?ice:MUTED);
@@ -1255,7 +1263,7 @@
 +    text(c,"16:9   /   ARM64 RECOMP",330,479,21,ice);
     }
     String[] items=list();
-@@ -931,5 +1277,5 @@
+@@ -931,5 +1285,5 @@
     }
     box(c,48,610,1184,1,line);
 -   String msg=note.isEmpty()?page==3?hints[index]:"D-pad   Navigate           A   Select           B   Back":note;

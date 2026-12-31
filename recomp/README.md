@@ -1,4 +1,6 @@
-# HDS Recomp 2.0 alpha 22
+# HDS Recomp 2.0 alpha 23
+
+Alpha 23 limits decorative liquid to two to four courses. The lower tabs now follow Map, Field, Samus, System for touch and controller navigation.
 
 Alpha 22 shares the vertical fill below connected doorways between Field and the shaft margins. Floor blocks extend down three to seven courses per column before changing to shaft rock. The boundary stays fixed when switching views. Real lower rooms and liquids retain priority.
 
@@ -113,7 +115,7 @@ The first row of Field filler continues the visible floor. Deeper rows rearrange
 
 ### Alpha 19
 
-The existing Fill Tiles switch also controls the outer margins of vertical shafts. Closed sides use stable variations of the shaft's own wall blocks with a fade toward the edge. Open sides retain the widescreen room and actors. A liquid reaching the bottom of an adjacent room continues in the corresponding columns beneath it until the next connected room, area boundary or gap. The lower screen also preserves liquid columns during fill. These extensions are visual only.
+The existing Fill Tiles switch also controls the outer margins of vertical shafts. Closed sides use stable variations of the shaft's own wall blocks at full brightness. Open sides retain the widescreen room and actors. A liquid reaching the bottom of an adjacent room continues in the corresponding columns beneath it for two to four blocks before meeting the pool bed. The lower screen also preserves liquid columns during fill. These extensions are visual only.
 
 Run the shaft harness to compare closed margins, the playable region and genuine exits with fill off and on. The pool test uses a simulated door and Brinstar acid terrain. Check late-game liquid variants and door transitions on hardware.
 

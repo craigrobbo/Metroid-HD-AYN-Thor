@@ -197,6 +197,22 @@ int main(){
   printf("vertical overlap hd %d match %d/16320\n",hd,match);fflush(stdout);
   assert(match==85*192);
  }
+ // Connected Brinstar pool. Compare all shared liquid and bed pixels.
+ for(int hd=0;hd<2;hd++){
+  hd_on=hd;hd_ready=0;
+  hd_begin(14*256,7*240,426);
+  assert(hds_field(view,1)==192);
+  memset(shaft_rows,0,sizeof shaft_rows);
+  hd_begin(13*256,8*240,426);
+  shaft_backdrop(buf,426,240,85);
+  int matches=0;
+  for(int y=0;y<192;y++)for(int x=16;x<85;x++){
+   uint32_t a=hd?hd_pixels[2*y*852+2*(341+x)]:buf[y*426+341+x];
+   matches+=!((a^view[2*y*512+2*x])&0xffffff);
+  }
+  printf("liquid hd %d matches %d/13248\n",hd,matches);fflush(stdout);
+  assert(matches==69*192);
+ }
  // Model a left exit one room above the shaft with an acid pool in
  // the connected room. Check the pool cannot bleed through solid columns.
  cells->cell_x[0]=11;cells->cell_y[0]=10;
@@ -216,7 +232,7 @@ int main(){
   for(int y=0;y<240;y++)for(int x=0;x<426;x++){
    int p=2*y*852+2*x;
    int changed=hd?sky[p]!=hd_pixels[p]:dry[y*426+x]!=buf[y*426+x];
-   if(changed){assert(x<85&&wet[928+(x+171)/8]==0xf1);diff++;}
+   if(changed){assert(y<64&&x<85&&wet[928+(x+171)/8]==0xf1);diff++;}
   }
   printf("pool hd %d changed %d\n",hd,diff);fflush(stdout);assert(diff>0);
  }
