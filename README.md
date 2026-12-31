@@ -52,8 +52,23 @@ Ultimately, Metroid HDS aims to offer a fresh way to experience a classic, wheth
 
 ## Download and installation
 
-The intended first public release is **Metroid HDS v0.1** for AYN Thor (Android ARM64). The final APK is pending publication. 
-Bring your own legally obtained original US Metroid ROM and any required HD pack from its original distribution. Do not uninstall an existing development build without backing up your saves. Installation and compatibility instructions will be confirmed against the final APK.
+Metroid HDS v0.1 is being prepared for the AYN Thor (Android ARM64). The public distribution build and local asset importer are currently in development.
+
+### Requirements
+
+- Metroid HDS APK (pending publication).
+- Your own legally obtained original USA Metroid NES ROM (.nes).
+- Aclectico's Metroid HD v2.0 graphics and music pack, available from the [original Metroid HD distribution thread on Zeldix](https://www.zeldix.net/t2058-metroid-hd). The thread also provides the separate IPS patch and alternative music packs. Exact supported pack variants will be confirmed before release.
+
+### Planned first-time setup
+
+1. Install and launch Metroid HDS.
+2. Select your original Metroid ROM.
+3. Select the supported HD pack archive downloaded from its original distribution page.
+4. Allow Metroid HDS to validate and prepare the required game data, graphics and audio locally.
+5. Configure your mission options and begin playing.
+
+The public build is intended to exclude the original ROM, Nintendo-derived compiled game code and third-party HD artwork and audio. These will not be hosted as part of the APK. The import process and final compatibility requirements are subject to development and testing.
 
 ## Credits and acknowledgements
 
