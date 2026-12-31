@@ -10,16 +10,16 @@ Metroid HDS is an unofficial fan project designed to bring the original NES Metr
 
 Captured on the AYN Thor, showing both displays.
 
-| New title screen & mission setup | Exploration in Norfair |
+| New title screen & mission setup | Brinstar exploration |
 | :---: | :---: |
-| <img src="2e5554a8-7b18-44d9-948b-9d65f1fedea6.webp" width="420" alt="New HD title screen and mission setup"> | <img src="c790f34c-b071-418d-b67d-fa62e83e475e.webp" width="420" alt="Beam lighting and lava effects in Norfair"> |
-| A redesigned HD intro screen and new mission setup menu, with difficulty options, enhanced movement, HD graphics and audio settings. | New dynamic beam lighting illuminates the surrounding environment, alongside lava particle effects and heat haze. |
-| **Samus equipment** | **Brinstar exploration** |
-| <img src="equipment.webp" width="420" alt="Samus equipment and collection progress"> | <img src="brinstar-map.webp" width="420" alt="Brinstar opening area in widescreen"> |
-| A new equipment and upgrade collection screen inspired by Super Metroid and Metroid: Zero Mission. | The opening area of Brinstar, showcasing the widescreen presentation and new HD textures. |
-| **Dual-screen Field Mode** | **Down to Norfair** |
-| <img src="field-mode.webp" width="420" alt="Extended vertical gameplay"> | <img src="elevator-transition.webp" width="420" alt="Dual-screen elevator transition"> |
-| Field Mode extends the play area across both displays, alongside the new eight-directional aiming system. | Both displays follow Samus down the elevator shaft, showcasing the scrolling parallax backgrounds. |
+| <img src="2e5554a8-7b18-44d9-948b-9d65f1fedea6.webp" width="420" alt="New HD title screen and mission setup"> | <img src="brinstar-map.webp" width="420" alt="Brinstar opening area in widescreen"> |
+| A redesigned HD intro screen and new mission setup menu, with difficulty options, enhanced movement, HD graphics and audio settings. | The opening area of Brinstar, showcasing the widescreen presentation and new HD textures. |
+| **Samus equipment** | **Down to Norfair** |
+| <img src="equipment.webp" width="420" alt="Samus equipment and collection progress"> | <img src="elevator-transition.webp" width="420" alt="Dual-screen elevator transition"> |
+| A new equipment and upgrade collection screen inspired by Super Metroid and Metroid: Zero Mission. | Both displays follow Samus down the elevator shaft, showcasing the scrolling parallax backgrounds. |
+| **Dual-screen Field Mode** | **Exploration in Norfair** |
+| <img src="field-mode.webp" width="420" alt="Extended vertical gameplay"> | <img src="c790f34c-b071-418d-b67d-fa62e83e475e.webp" width="420" alt="Beam lighting and lava effects in Norfair"> |
+| Field Mode extends the play area across both displays, alongside the new eight-directional aiming system. | New dynamic beam lighting illuminates the surrounding environment, alongside lava particle effects and heat haze. |
 
 ## What Metroid HDS adds
 
