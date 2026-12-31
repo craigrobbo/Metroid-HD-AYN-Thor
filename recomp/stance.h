@@ -4,7 +4,7 @@ extern int hds_crouch,hds_aim;
 #if __has_include("user_hd.h")
 #include "user_hd.h"
 #endif
-static void stance(int x,int y,int flip,int suit,int behind,const uint8_t*opaque){
+static void stance(int row,int x,int y,int flip,int suit,int behind,const uint8_t*opaque){
 #if __has_include("user_hd.h")
  if(hds_aim!=2){
   int column=(hds_crouch?3:0)+(hds_aim<0?1:hds_aim?2:0);
@@ -14,6 +14,13 @@ static void stance(int x,int y,int flip,int suit,int behind,const uint8_t*opaque
   // the level barrel in its local coordinates so both diagonals have
   // the same rounded rim and shadow, including the kneeling frames.
   const uint32_t *level=user_hd+(suit&2)*56*336;
+  int air=g_ram[768]==2||(g_ram[768]==1&&g_ram[788]==24);
+  int running=!air&&(row==1||row==3||row==11||g_ram[768]==1);
+  int stride=(camera_x+x-85+(flip?-8:8))*(flip?1:-1);
+  int f=air?((cyc_ring_frame%35)*2+1)/7:((stride%50+50)%50)/5;
+  int vy=(int8_t)g_ram[776];
+  int strip=air?(vy< -1?4:vy>0?6:5):3;
+  const uint32_t *legs=wall+6*PANEL+(suit*800+strip*64)*640+f*64;
   for(int j=-12;j<63;j++)for(int i=-40;i<40;i++){
    int px=centre+i,py=2*y+1+j;
    if((unsigned)px>=852||(unsigned)py>=480||(behind&&opaque[py/2*426+px/2]))continue;
@@ -27,6 +34,13 @@ static void stance(int x,int y,int flip,int suit,int behind,const uint8_t*opaque
      uint32_t cap=level[(23+across)*336+43+along];
      if(cap>>24)c=cap;
     }
+   }
+   if(!hds_crouch&&(running||air)&&j>=31){
+    int ahead=flip?i:-i;
+    int col=(air?48:32)-ahead;
+    uint32_t moving=(unsigned)col<64?legs[j*640+col]:0;
+    // The downwards muzzle overlaps the front thigh.
+    if(!(hds_aim>0&&ahead>=13&&j<44&&c>>24))c=moving;
    }
    if(c)hd_pixels[py*852+px]=blend(hd_pixels[py*852+px],c);
   }

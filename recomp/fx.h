@@ -14,3 +14,5 @@ void fx_tile(int x,int y,int t);
 void fx_room(void);
 
 extern int beam_strength;
+
+void fx_heat(uint32_t*,int,int,const int*,int);

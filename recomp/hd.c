@@ -229,7 +229,7 @@ void hd_pose(int x,int y,int flip,int row,int pal,int behind,const uint8_t *opaq
  // The standing and airborne strips have 16 extra texels of padding
  // behind the muzzle. Keep the body centred over the same world point.
  fx_player(2*x+32,2*y+32);
- if(hds_crouch||hds_aim){stance(x+(flip?8:-8),y-(hds_crouch?4:0),flip,suit,behind,opaque);return;}
+ if(hds_crouch||hds_aim){stance(row,x+(flip?8:-8),y-(hds_crouch?4:0),flip,suit,behind,opaque);return;}
  int world=camera_x+x-85;
  // Against a wall the cartridge briefly presents a running shot while
  // standing still. Keep the standing cannon on those stationary frames.
@@ -263,14 +263,29 @@ void hd_pose(int x,int y,int flip,int row,int pal,int behind,const uint8_t *opaq
 }
 
 #include "atmosphere.h"
+// During bank changes the PPU blanks for several frames. Use shaft
+// scroll distance for a symmetric fade on either side of the handoff.
+static void lift_fade(uint32_t *image,int n){
+ if(g_ram[768]!=9||g_ram[800]<3||g_ram[800]>8)return;
+ int phase=g_ram[800],sy=g_ram[252];
+ int progress=g_ram[815]==1?sy:(240-sy)%240;
+ int d=phase<=4?(phase==4&&!progress?0:240-progress):phase==8?progress:0;
+ if(d>=48)return;
+ int k=d*d*(144-2*d)/432;
+ for(int i=0;i<n;i++){
+  uint32_t a=image[i];
+  image[i]=0xff000000u|(((a&0xff00ff)*k>>8)&0xff00ff)|(((a&0xff00)*k>>8)&0xff00);
+ }
+}
 void hd_finish(void){
  if(!hd_ready){fx_reset();return;}
  atmosphere();
- if(!fx_options){fx_reset();return;}
+ if(!fx_options){fx_reset();lift_fade(hd_pixels,852*480);return;}
  fx_finish();
  for(int i=0;i<nhud;i++){
   HudLine u=hudlines[i];hd_sprite(u.x,u.y,u.row,u.t,u.attr,2,0,NULL,u.lo,u.hi);
  }
+ lift_fade(hd_pixels,852*480);
 }
 
 #include "metroid_ws.h"
@@ -584,6 +599,7 @@ int hds_field(uint32_t *dst,int fill_tiles){
   }
  }
  int actor_rows=room[0]&&!scroll&&!(g_ram[0x49]&2)?192:0;
+ int surface[512];for(int i=0;i<512;i++)surface[i]=384;
  for(int j=0;j<192;j++){
   int y=j+off;
   if(y==240){
@@ -633,6 +649,8 @@ int hds_field(uint32_t *dst,int fill_tiles){
    const uint8_t *bits=g_chr_ram+base+t*16;
    for(int u=wx&7;u<8&&px<256;u++,px++){
     int ci=t==255?0:((bits[v]>>(7-u))&1)|(((bits[v+8]>>(7-u))&1)<<1);
+    if(!fill&&hd_ready&&(area==1||area==3)&&liquid_body(t)>=0&&surface[2*px]==384)
+     surface[2*px]=surface[2*px+1]=j*2;
     field_solid[j][px]=ci!=0;
     uint32_t c=terrain_pixel(field_x+px,pal,ci);
     for(int b=0;b<2;b++)for(int k=0;k<2;k++){
@@ -649,6 +667,8 @@ int hds_field(uint32_t *dst,int fill_tiles){
    }
   }
  }
+ if(hd_ready)fx_heat(dst,512,384,surface,field_x*2);
  if(actor_rows)hds_field_actors(dst,actor_rows);
+ if(hd_ready)lift_fade(dst,512*384);
  return 192;
 }

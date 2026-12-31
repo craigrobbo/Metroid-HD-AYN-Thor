@@ -28,4 +28,5 @@ python3 ../recomp/movement.py
 python3 ../recomp/handoff.py
 python3 ../recomp/art.py "$pack"
 python3 ../recomp/textures.py "$pack"
+python3 ../recomp/atlas.py
 python3 ../recomp/media.py "$pack"

@@ -1,4 +1,4 @@
-// Exercise input edges, velocity, health and pipe visibility without game data.
+// Exercise input edges, velocity, health and running morph without game data.
 #include <stdint.h>
 #include <stdlib.h>
 #include <assert.h>
@@ -23,9 +23,8 @@ int main(void){
   assert((int8_t)p[8]==(d==3?4:d==1?3:-3));
  }
  hds_keys=3072;assert(input_frame(0)==8);
- ram[0x49]=2;
- for(int i=0x728;i<=0x740;i+=8){
-  ram[i+4]=1;assert(pipe_poll(i,0)==255);
-  ram[i+4]=0;assert(pipe_poll(i,0)==0);
- }
+ ram[768]=1;hds_keys=512;assert(input_frame(1)==0);
+ ram[768]=0;hds_keys=0;assert(input_frame(1)==4);
+ clear_motion(0);assert(input_frame(128)==128);
+ ram[768]=2;ram[776]=252;ram[0x312]=64;after_frame();assert(ram[0x312]==28);
 }

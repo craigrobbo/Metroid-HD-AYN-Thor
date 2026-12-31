@@ -1,22 +1,31 @@
 // All inputs are sampled on the simulation thread. Leave legacy pads untouched.
 int hds_easy,hds_modern,hds_weather,hds_keys,hds_crouch,hds_aim;
-static int lowered;
+static int lowered,launching,morph;
 static int fresh,previous,buffered;
 static void clear_motion(int start){
- fresh=start;previous=buffered=hds_crouch=hds_aim=0;
+ launching=morph=0;fresh=start;previous=buffered=hds_crouch=hds_aim=0;
 }
 static int playable(const uint8_t*r){return !r[29]&&r[30]==3&&(r[768]<=5||r[768]==255);}
 static uint8_t input_frame(uint8_t key){
- uint8_t*r=(void*)cyc_cpu_ram();lowered=0;
+ uint8_t*r=(void*)cyc_cpu_ram();lowered=launching=0;
  int raw=key|(hds_keys&3584),edge=raw&~previous;
  previous=raw;hds_aim=0;
- if(!playable(r)){hds_crouch=buffered=0;return key;}
+ if(!playable(r)){morph=hds_crouch=buffered=0;return key;}
  int ground=r[768]==0||r[768]==255,ball=r[769]<=8;
- if((edge&512)&&ground)key|=4;
- else if((edge&512)&&ball)key|=8;
+ int running=r[768]==1&&!r[776]&&!r[788];
+ if((edge&512)&&ball)return (key&~15)|8;
+ if((edge&512)&&(ground||running))morph=7;
+ if(morph){
+  if(ball||(!ground&&!running))morph=0;
+  else{
+   --morph;hds_crouch=buffered=0;
+   return (key&~15)|((ground&&(morph&1))?4:0);
+  }
+ }
  if(!hds_modern)return key;
  if(edge&128)buffered=6;
- if(ground&&buffered){key|=128;buffered=0;}
+ launching=(ground||running)&&((edge&128)||buffered);
+ if((ground||running)&&buffered){key|=128;buffered=0;}
  if(buffered){buffered--;if(r[776]<128)key&=~128;}
  if(!ground||(key&139)||(edge&512))hds_crouch=0;
  if(ground&&!(edge&512)&&(raw&4)){
@@ -50,9 +59,10 @@ static void after_frame(void){
   fresh=0;
  }
  if(!hds_modern||!playable(r))return;
- // Add a little gravity after the apex, capped at the original terminal speed.
- if((r[768]==1||r[768]==2)&&r[776]<4&&!r[0x64]&&!r[0x72]){
-  unsigned vy=r[0x312]+6;r[0x312]=vy;r[776]+=vy>>8;
+ // Give a successful takeoff a small 8.8 velocity adjustment once.
+ if(launching&&(r[768]==1||r[768]==2)&&r[776]>=0xf8&&r[776]<0xff){
+  unsigned vy=(r[776]<<8)+r[0x312]-36;
+  r[776]=vy>>8;r[0x312]=vy;
  }
 }
 // Apply to the actual slot after velocity initialisation, even if it
@@ -71,11 +81,4 @@ void hds_fire(unsigned index){
    if(hds_aim==2){p[14]=r[782];p[12]=r[780];}
   }
   if(p[13]+dy>=0&&p[13]+dy<240)p[13]+=dy;
-}
-#include "shot_x.h"
-uint8_t pipe_poll(uint16_t addr,uint8_t v){
- if(!hds_easy||v==255||addr<0x728||addr>0x740)return v;
- const uint8_t*r=cyc_cpu_ram();
- if((r[0x49]&2)&&(unsigned)shot_x(r[253],r[255],r[addr+4],r[addr+3])>=256)return 255;
- return v;
 }

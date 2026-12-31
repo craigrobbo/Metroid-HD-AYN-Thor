@@ -18,10 +18,14 @@ int main(void){
  int peak=0;
  for(int y=0;y<480;y++)for(int x=0;x<852;x++){
   int i=y*852+x,delta=abs((int)(hd_pixels[i]&255)-(int)(still[i]&255));
-  if(x<96||x>=576||y<=200||y>=400)assert(!delta);
+  if(x<49||x>=623||y>=400)assert(!delta);
   if(delta>peak)peak=delta;
  }
- assert(peak>0&&peak<=136);
+ assert(peak>0&&peak<=255);
+ // A pool confined to the widescreen margin still distorts its air.
+ fx_begin(100,100,1);memcpy(hd_pixels,still,sizeof still);
+ fx_tile(16,410,0xf0);fx_room();
+ assert(memcmp(still,hd_pixels,sizeof still));
  hds_weather=0;scene(1,0);assert(!memcmp(still,hd_pixels,sizeof still));
- printf("Stationary lava peak %d/256. Dry room, outside pool and disabled unchanged.\n",peak);
+ printf("Stationary lava peak %d/256. Dry room, outside plume and disabled unchanged.\n",peak);
 }

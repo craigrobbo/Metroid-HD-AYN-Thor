@@ -103,34 +103,48 @@ static int pulse(int phase,int span){
 // Refract the background only, before actors or HUD. Source columns
 // are real visible pools, never the decorative fill below the viewport.
 extern int hds_weather;
-static void heat(void){
- if(!hds_weather||(zone!=1&&zone!=3))return;
+// Sample untouched scanlines. Only actual liquid surfaces seed heat,
+// including those in visible adjacent rooms and below the main camera.
+void fx_heat(uint32_t *pixels,int width,int height,const int *pools,int origin){
+ if(!hds_weather||(zone!=1&&zone!=3)||width>W||height>H)return;
+ int last=0;
+ for(int x=0;x<width;x++)if(pools[x]>0&&pools[x]<height&&pools[x]>last)last=pools[x];
+ if(!last)return;
  float t=(cyc_ring_frame%3600)*.00174532925f;
- float wave[232];
- for(int d=0;d<232;d++){
-  float a=(232-d)/232.f;
-  wave[d]=a*(92*sinf(.071f*d+27*t)+44*sinf(.131f*d+41*t));
+ int wave[H+64],phase[W],gain[W],surface[W];
+ for(int d=0;d<H+64;d++){
+  float a=1.f-.75f*d/(H+64);
+  wave[d]=a*(304*sinf(.071f*d+27*t)+154*sinf(.131f*d+41*t));
  }
- for(int x=1;x<W-1;x++){
-  int surface=fluid[x];
-  if(surface>=H||surface<=0)continue;
-  int span=1;
-  while(span<24&&x>=span&&x+span<W&&fluid[x-span]==surface&&fluid[x+span]==surface)span++;
-  float scale=span/24.f;
-  int phase=(int)(10*sinf((x+camx)*.039f+9*t)+6*sinf((x+camx)*.081f-13*t));
-  for(int d=1;d<=surface&&d<200;d++){
-   int off=(surface-d)*W+x;
-   int w=(int)(scale*wave[d+16+phase]);
-   if(!w)continue;
-   uint32_t a=hd_pixels[off],b=hd_pixels[off+(w>0?1:-1)];
+ for(int x=0;x<width;x++){
+  int dist=0;
+  surface[x]=pools[x];
+  while(surface[x]>=height&&++dist<48){
+   if(x>=dist&&pools[x-dist]<height)surface[x]=pools[x-dist];
+   else if(x+dist<width)surface[x]=pools[x+dist];
+  }
+  gain[x]=(48-dist)*256/48;
+  phase[x]=20+(int)(10*sinf((x+origin)*.039f+9*t)+7*sinf((x+origin)*.081f-13*t));
+ }
+ uint32_t row[W];
+ for(int y=0;y<last;y++){
+  uint32_t *out=pixels+width*y;
+  memcpy(row,out,width*sizeof(*row));
+  for(int x=2;x<width-2;x++){
+   int d=surface[x]-y;
+   if(!gain[x]||d<=0)continue;
+   int w=wave[d+phase[x]]*gain[x]/256;
+   int step=w<0?-1:1;
    w=abs(w);
-   hd_pixels[off]=0xff000000u|((((a&0xff00ff)*(256-w)+(b&0xff00ff)*w)>>8)&0xff00ff)|
-                             ((((a&0xff00)*(256-w)+(b&0xff00)*w)>>8)&0xff00);
+   int col=x+step*(w>>8);w&=255;
+   uint32_t a=row[col],b=row[col+step];
+   out[x]=0xff000000u|((((a&0xff00ff)*(256-w)+(b&0xff00ff)*w)>>8)&0xff00ff)|
+                       ((((a&0xff00)*(256-w)+(b&0xff00)*w)>>8)&0xff00);
   }
  }
 }
 void fx_room(void){
- heat();
+ fx_heat(hd_pixels,W,H,fluid,camx);
  if(!(fx_options&ROOM))return;
  int tint=hues[zone];
  for(int n=0;n<count;n++){

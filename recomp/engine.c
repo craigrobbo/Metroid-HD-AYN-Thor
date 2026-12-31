@@ -188,7 +188,7 @@ JNIEXPORT jbyteArray JNICALL API(worldLayout)(JNIEnv*env,jclass cls){
  size_t size;const uint8_t*s=cyc_cart_ram(&size);
  if(!s||size<0x1400)return NULL;
  jbyte rooms[1024];
- for(int i=0;i<1024;i++)rooms[i]=s[0x1000+i]<0xf0;
+ for(int i=0;i<1024;i++)rooms[i]=s[0x1000+i]<64?s[0x1000+i]+1:0;
  jbyteArray result=(*env)->NewByteArray(env,1024);
  if(result)(*env)->SetByteArrayRegion(env,result,0,1024,rooms);
  return result;

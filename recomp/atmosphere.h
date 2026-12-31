@@ -7,8 +7,7 @@ static void atmosphere(void){
   int mist[852],drift[852];
   for(int x=0;x<852;x++){
    int wx=camera_x-85+x/2;
-   int near=field_y/240==14?6*256-wx:0;
-   mist[x]=(4+(near<=0?0:near>=768?14:near*14/768))*(256-mix_weight[x]);
+   mist[x]=18*(256-mix_weight[x]);
    drift[x]=16*sinf(wx*.025f-t)+11*sinf(wx*.041f+2*t);
   }
   int layer[560];

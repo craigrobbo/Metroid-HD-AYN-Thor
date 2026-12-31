@@ -1,4 +1,14 @@
-# HDS Recomp 2.0 alpha 27
+# HDS Recomp 2.0 alpha 28
+
+### Alpha 28
+
+- The upper launcher owns selection. The lower display follows the selected option with a briefing and current button assignments.
+- Easy uses terrain previews generated locally from the matching cartridge and texture pack. The shared room decoder supplies terrain only. Captured rooms supersede previews. Exploration, collection and save data remain separate. Map → Help toggles an ordered objective, compass direction and clue. It starts enabled in Easy. Direction is relative to the target and does not calculate a traversable route.
+- Easy keeps wide enemy updates, pipe checks and visibility. The proximity routine tests the central 256 pixels before initiating attacks. Independent enemy scripts, existing attacks and contact damage remain active.
+- Modern angled poses combine the supplied aiming art with a distance-driven stride and airborne frames. Correct the NES palette indices, buffer A while running and slightly increase initial jump speed.
+- Both views fade through dark during the elevator bank switch. Mist has uniform base density across blue Brinstar. Heat follows visible lava, including side margins and real rooms in Field.
+- System → Game → FPS Counter measures simulation updates and newly drawn Field bitmaps per second. These rates do not measure panel refresh. Field requests one capture per update when the UI is ready. Map polls twice as often as before.
+- Existing private build folders need to run `python3 ../recomp/atlas.py` after generating textures. Use a clean prepare for the updated actor hooks. Keep the generated atlas private.
 
 ### Alpha 27
 
