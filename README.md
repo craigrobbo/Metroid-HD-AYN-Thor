@@ -86,9 +86,11 @@ The Metroid HDS-specific work focuses on Android integration, dual-screen presen
 
 ## AI-assisted development
 
-Metroid HDS has been developed with the assistance of [OpenAI Codex](https://openai.com/codex/) and ChatGPT. AI tools have been used to assist with writing and refining code, debugging, implementing features and preparing project documentation.
+Metroid HDS has been developed with the assistance of Codex, which has helped with writing and refining code, debugging, implementing new features and preparing project documentation.
 
-The project's direction, feature decisions and hands-on testing on the AYN Thor are led by the project developer. We believe in being transparent about the use of AI throughout development, while recognising and crediting the original creators whose work has helped make this project possible.
+The project's creative direction, design decisions and hands-on testing on the AYN Thor have been led by me. I believe in being open and transparent about the use of AI throughout development, whilst recognising and giving credit to the talented original creators whose work has helped make this project possible.
+
+And, of course, a special thank you to my lovely fiancé for putting up with me, my countless projects and all the hours I've spent bringing this one to life!
 
 ## Development
 
