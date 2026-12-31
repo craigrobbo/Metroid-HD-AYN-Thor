@@ -300,7 +300,7 @@ static const uint8_t *field_next(int x,int y){
 }
 // Rearrange complete 16x16 blocks only inside a continuous run of floor.
 // Keep the seam, empty columns and isolated details in their original places.
-typedef struct {uint8_t block[16],shade[16];} FillCourse;
+typedef struct {uint8_t block[16];} FillCourse;
 static unsigned fill_pick(unsigned *state){
  unsigned v=*state;v^=v<<13;v^=v>>17;v^=v<<5;
  return *state=v;
@@ -334,8 +334,15 @@ static const uint8_t *pool_above(int x,int y,int left){
  }
  return NULL;
 }
-static uint32_t wall_dim(uint32_t c,unsigned level){
- return 0xff000000|(((c&0xff00ff)*level>>8)&0xff00ff)|(((c&0xff00)*level>>8)&0xff00);
+// Offset the repeating speckles inside liquid body tiles. Use fixed
+// world coordinates so the offsets survive scroll, reversals and animation.
+static unsigned pool_offset(int tx,int ty){
+ unsigned seed=1u+(unsigned)tx+1024u*(unsigned)ty;
+ fill_pick(&seed);
+ return fill_pick(&seed);
+}
+static inline uint32_t pool_texel(const uint32_t *art,int u,int v,unsigned offset){
+ return art[((v+(offset>>4))&15)*16+((u+offset)&15)];
 }
 // Synthesise only the hidden margin. Never write to terrain, priority,
 // collision, guest actor or map data. Anchor blocks to the room, not time.
@@ -364,7 +371,7 @@ void shaft_backdrop(uint32_t *out,int width,int height,int native_x0){
      fill_pick(&seed);
      int donor=b;
      if(d&&count&&!wet_block(src+b*64+col))donor=choices[fill_pick(&seed)%count];
-     int shade=d?fill_pick(&seed)%16:0;
+
      for(int half=0;half<2;half++){
       int start=85+(left?-16*(d+1):256+16*d)+8*half;
       if(start+8<=0||start>=width)continue;
@@ -376,6 +383,7 @@ void shaft_backdrop(uint32_t *out,int width,int height,int native_x0){
        if(water>=0){t=water;pal=tile_palette(above,ax,29);}
        if(t==255)continue;
        const uint32_t *art=hd_ready?find_tile(0,pal,t,0):NULL;
+       unsigned offset=art&&water>=0?pool_offset((x+(left?-1:1))*32+ax,cy*30+b*2+part):0;
        const uint8_t *bits=g_chr_ram+base+t*16;
        for(int v=0;v<8;v++){
         int y=y0+v;
@@ -383,15 +391,13 @@ void shaft_backdrop(uint32_t *out,int width,int height,int native_x0){
         for(int u=0;u<8;u++){
          int px=start+u;
          if((unsigned)px>=426)continue;
-         int distance=left?84-px:px-341;
-         int level=256-distance*2-shade;
          int ci=((bits[v]>>(7-u))&1)|(((bits[v+8]>>(7-u))&1)<<1);
          uint32_t color0=g_nes_palette[g_ppu_pal[ci?pal*4+ci:0]&63];
-         out[y*426+px]=wall_dim(color0,level);
+         out[y*426+px]=color0;
          if(hd_ready)for(int j=0;j<2;j++)for(int i=0;i<2;i++){
           uint32_t *dest=hd_pixels+(2*y+j)*852+2*px+i;
-          uint32_t c=art?blend(*dest,art[(2*v+j)*16+2*u+i]):ci?color0:*dest;
-          *dest=wall_dim(c,level);
+          uint32_t c=art?blend(*dest,pool_texel(art,2*u+i,2*v+j,offset)):ci?color0:*dest;
+          *dest=c;
          }
         }
        }
@@ -408,7 +414,7 @@ static void fill_course(FillCourse *out,const uint8_t *src,int cx,int cy,int row
  fill_pick(&seed);
  for(int b=0;b<16;b++){
   out->block[b]=b;
-  out->shade[b]=row?fill_pick(&seed)%18:0;
+  if(row)fill_pick(&seed); // Keep the established block order.
  }
  if(!row||!src)return;
  int start=0;
@@ -456,10 +462,9 @@ int hds_field(uint32_t *dst,int fill_tiles){
    int fill=!room[side],depth=fill?j-fill_start[side]:0;
    const uint8_t *src=fill?floor[side]:room[side];
    int ty=fill?28+((depth/8)&1):(y%240)/8,v=fill?(depth&7):(y&7);
-   int shade=0;
+   unsigned offset=0;
    if(fill&&fill_tiles){
     int b=tx/2;
-    shade=course[side].shade[b];
     tx=2*course[side].block[b]+(tx&1);
    }
    int t=src?src[ty*32+tx]:255;
@@ -476,11 +481,10 @@ int hds_field(uint32_t *dst,int fill_tiles){
      EdgeTile edge=edge_tiles[1][(px+(scroll&7))/8];
      if(edge.valid){liquid=liquid_body(edge.tile);tint=edge.palette;}
     }
-    if(liquid>=0){t=liquid;pal=tint;shade=0;}
+    if(liquid>=0){t=liquid;pal=tint;offset=pool_offset((field_x+px)/8,(field_y+240+j)/8);}
    }
    // An empty cell shows only the unshaded backdrop when fill is off.
-   if(fill&&!fill_tiles){t=255;pal=0;depth=0;}
-   int light=(256-depth*215/192)*(256-shade)/256;
+   if(fill&&!fill_tiles){t=255;pal=0;}
    const uint32_t *art=hd_ready&&t!=255?find_tile(0,pal,t,0):NULL;
    const uint8_t *bits=g_chr_ram+base+t*16;
    for(int u=wx&7;u<8&&px<256;u++,px++){
@@ -494,10 +498,9 @@ int hds_field(uint32_t *dst,int fill_tiles){
       if(wy>=1440)wy-=720;
       if(ax>=1536)ax-=768;
       value=color(field_wall[wy*1536+ax]);
-      if(art)value=blend(value,art[(2*v+b)*16+2*u+k]);
+      if(art)value=blend(value,pool_texel(art,2*u+k,2*v+b,offset));
      }
-     dst[(2*j+b)*512+px*2+k]=0xff000000|
-      (((value&0xff00ff)*light>>8)&0xff00ff)|(((value&0xff00)*light>>8)&0xff00);
+     dst[(2*j+b)*512+px*2+k]=0xff000000|value;
     }
    }
   }

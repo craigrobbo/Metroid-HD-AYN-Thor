@@ -1,4 +1,4 @@
-# HDS Recomp 2.0 alpha 19
+# HDS Recomp 2.0 alpha 20
 
 Android ARM64 port using the cycle recompiler, upstream widescreen renderer and expanded actors. The Android host presents the top screen through ANativeWindow and feeds CPU and cartridge RAM to the existing Thor progress display. System switches between the 426×240 renderer and an experimental 852×480 texture pass. Quick saves use a separate slot and app ID from 0.11.
 
@@ -114,3 +114,7 @@ The first row of Field filler continues the visible floor. Deeper rows rearrange
 The existing Fill Tiles switch also controls the outer margins of vertical shafts. Closed sides use stable variations of the shaft's own wall blocks with a fade toward the edge. Open sides retain the widescreen room and actors. A liquid reaching the bottom of an adjacent room continues in the corresponding columns beneath it until the next connected room, area boundary or gap. The lower screen also preserves liquid columns during fill. These extensions are visual only.
 
 Run the shaft harness to compare closed margins, the playable region and genuine exits with fill off and on. The pool test uses a simulated door and Brinstar acid terrain. Check late-game liquid variants and door transitions on hardware.
+
+### Alpha 20
+
+Removed the depth fade and per-block brightness changes from the shaft margins and lower Field view. Liquid fill uses stable world-space offsets within its HD body texture to break up repeated lines. The original surface, real rooms, normal game lighting and Fill Tiles switch retain their existing behaviour.

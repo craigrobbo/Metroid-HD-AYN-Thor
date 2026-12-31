@@ -58,7 +58,7 @@ int main(){
    same+=sky[j*512+2+i]==view[j*512+i];
   assert(hd?same>384*510*9/10:same==384*510);
   assert(memcmp(view,view+352*512,32*512*sizeof(uint32_t)));
-  printf("corridor hd=%d scroll and depth passed\n",hd);
+  printf("corridor hd=%d scroll and variation passed\n",hd);
   // A camera spanning (5,14) and (6,14) has a lower cell only on
   // the right. Compare both halves with their aligned equivalents.
   hd_begin(5*256+128,14*240,426);
@@ -94,6 +94,18 @@ int main(){
   r[0x49]=2;
   // Override one displayed block where no room exists below.
   hd_begin(3*256,14*240,426);assert(hds_field(view,1)==192);
+  // Rearranging complete floor blocks must preserve their colour totals.
+  // The native palette has no translucent pixels or moving backdrop.
+  if(!hd){
+   uint64_t first_sum=0;
+   for(int row=0;row<12;row++){
+    uint64_t sum=0;
+    for(int i=0;i<32*512;i++)sum+=view[row*32*512+i]&0xffffff;
+    if(!row)first_sum=sum;
+    assert(sum==first_sum);
+   }
+   puts("floor brightness preserved across all courses");
+  }
   memcpy(sky,view,sizeof view);
   hd_begin(4*256,14*240,426);
   assert(hds_field(view,1)==192);
