@@ -305,6 +305,104 @@ static unsigned fill_pick(unsigned *state){
  unsigned v=*state;v^=v<<13;v^=v>>17;v^=v<<5;
  return *state=v;
 }
+// Preserve the body below a liquid surface, including alternate area tiles.
+static int liquid_body(int tile){
+ if(tile==0xf0||tile==0xf1)return 0xf1;
+ if((area==1||area==4)&&(tile==0xba||tile==0xbb))return 0xbb;
+ if(area==4&&tile==0x66)return tile;
+ return -1;
+}
+static int wet_block(const uint8_t *p){
+ return liquid_body(p[0])>=0||liquid_body(p[1])>=0||
+        liquid_body(p[32])>=0||liquid_body(p[33])>=0;
+}
+static int tile_palette(const uint8_t *s,int tx,int ty){
+ return (s[960+(ty/4)*8+tx/4]>>((ty&2)*2+(tx&2)))&3;
+}
+int shaft_fill_enabled;
+// A pool above an empty margin can continue only from a real shaft exit.
+// Stop looking at the first connected room, a break or an area change.
+static const uint8_t *pool_above(int x,int y,int left){
+ int adjacent=x+(left?-1:1);
+ if((unsigned)adjacent>=32)return NULL;
+ size_t len=0;const uint8_t *ram=cyc_cart_ram(&len);
+ if(!ram||len<0x1400)return NULL;
+ for(int i=y-1;i>=0;i--){
+  if(field_zone(x,i)!=field_zone(x,y)||ram[0x1000+i*32+x]>=0xf0)break;
+  if(shaft_doors(x,i)&(left?2:1))
+   return met_render_room_terrain(adjacent,i);
+ }
+ return NULL;
+}
+static uint32_t wall_dim(uint32_t c,unsigned level){
+ return 0xff000000|(((c&0xff00ff)*level>>8)&0xff00ff)|(((c&0xff00)*level>>8)&0xff00);
+}
+// Synthesise only the hidden margin. Never write to terrain, priority,
+// collision, guest actor or map data. Anchor blocks to the room, not time.
+void shaft_backdrop(uint32_t *out,int width,int height,int native_x0){
+ if(width!=426||native_x0!=85||height>240||field_x<0||field_x%256||
+    field_y<0||area>4||!(g_ppumask&8))return;
+ int x=field_x/256,base=(g_ppuctrl&16)?4096:0;
+ if(x>=32)return;
+ for(int first=0;first<height;){
+  int cy=(field_y+first)/240,top=cy*240-field_y,end=top+240;
+  if(cy>=32)break;
+  if(end>height)end=height;
+  const uint8_t *src=met_render_room_terrain(x,cy);
+  for(int left=0;left<2&&src;left++){
+   if(shaft_rows[first]&(left?2:1))continue;
+   const uint8_t *above=pool_above(x,cy,left);
+   int col=left?0:30,choices[15],count=0;
+   for(int b=0;b<15;b++){
+    const uint8_t *p=src+b*64+col;
+    if(p[0]!=255&&p[1]!=255&&p[32]!=255&&p[33]!=255&&!wet_block(p))choices[count++]=b;
+   }
+   for(int b=0;b<15;b++){
+    if(top+16*b>=end||top+16*b+16<=first)continue;
+    for(int d=0;d<6;d++){
+     unsigned seed=1+((((area*32+cy)*32+x)*2+left)*16+b)*8+d;
+     fill_pick(&seed);
+     int donor=b;
+     if(d&&count&&!wet_block(src+b*64+col))donor=choices[fill_pick(&seed)%count];
+     int shade=d?fill_pick(&seed)%16:0;
+     for(int half=0;half<2;half++){
+      int start=85+(left?-16*(d+1):256+16*d)+8*half;
+      if(start+8<=0||start>=width)continue;
+      int ax=left?30-2*d+half:2*d+half;
+      int water=above?liquid_body(above[928+ax]):-1;
+      for(int part=0;part<2;part++){
+       int y0=top+b*16+part*8,ty=donor*2+part,tx=col+half;
+       int t=src[ty*32+tx],pal=tile_palette(src,tx,ty);
+       if(water>=0){t=water;pal=tile_palette(above,ax,29);}
+       if(t==255)continue;
+       const uint32_t *art=hd_ready?find_tile(0,pal,t,0):NULL;
+       const uint8_t *bits=g_chr_ram+base+t*16;
+       for(int v=0;v<8;v++){
+        int y=y0+v;
+        if(y<first||y>=end)continue;
+        for(int u=0;u<8;u++){
+         int px=start+u;
+         if((unsigned)px>=426)continue;
+         int distance=left?84-px:px-341;
+         int level=256-distance*2-shade;
+         int ci=((bits[v]>>(7-u))&1)|(((bits[v+8]>>(7-u))&1)<<1);
+         uint32_t color0=g_nes_palette[g_ppu_pal[ci?pal*4+ci:0]&63];
+         out[y*426+px]=wall_dim(color0,level);
+         if(hd_ready)for(int j=0;j<2;j++)for(int i=0;i<2;i++){
+          uint32_t *dest=hd_pixels+(2*y+j)*852+2*px+i;
+          uint32_t c=art?blend(*dest,art[(2*v+j)*16+2*u+i]):ci?color0:*dest;
+          *dest=wall_dim(c,level);
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+  first=end;
+ }
+}
 static void fill_course(FillCourse *out,const uint8_t *src,int cx,int cy,int row){
  unsigned seed=1u+((unsigned)area*1024+cy*32+cx)*16+row;
  fill_pick(&seed);
@@ -316,7 +414,7 @@ static void fill_course(FillCourse *out,const uint8_t *src,int cx,int cy,int row
  int start=0;
  for(int b=0;b<=16;b++){
   const uint8_t *p=src+896+2*b;
-  if(b<16&&p[0]!=255&&p[1]!=255&&p[32]!=255&&p[33]!=255)continue;
+  if(b<16&&!wet_block(p)&&p[0]!=255&&p[1]!=255&&p[32]!=255&&p[33]!=255)continue;
   for(int end=b-1;end>start;end--){
    int k=start+fill_pick(&seed)%(end-start+1);
    uint8_t tmp=out->block[end];out->block[end]=out->block[k];out->block[k]=tmp;
@@ -369,6 +467,16 @@ int hds_field(uint32_t *dst,int fill_tiles){
    if(fill&&!off){
     EdgeTile e=edge_tiles[ty-28][(px+(scroll&7))/8];
     if(e.valid&&(depth<16||e.tile==255)){t=e.tile;pal=e.palette;}
+   }
+   if(fill&&fill_tiles){
+    int column=(wx/8)&31;
+    int liquid=src?liquid_body(src[928+column]):-1;
+    int tint=src?tile_palette(src,column,29):0;
+    if(!off){
+     EdgeTile edge=edge_tiles[1][(px+(scroll&7))/8];
+     if(edge.valid){liquid=liquid_body(edge.tile);tint=edge.palette;}
+    }
+    if(liquid>=0){t=liquid;pal=tint;shade=0;}
    }
    // An empty cell shows only the unshaded backdrop when fill is off.
    if(fill&&!fill_tiles){t=255;pal=0;depth=0;}

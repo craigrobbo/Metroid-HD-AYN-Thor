@@ -131,6 +131,50 @@ int main(){
    printf("cell %d hd %d mask %d left %d right %d\n",cy,hd,shaft_rows[100],left,right);fflush(stdout);
    assert(shaft_rows[100]==mask);
    assert((left>0)==!!(mask&2)&&(right>0)==!!(mask&1));
+   // Compare the complete output with fill disabled and enabled. Include
+   // every subpixel of the native view, HUD and both real door margins.
+   static uint32_t original[426*240];
+   memcpy(original,buf,sizeof original);
+   shaft_fill_enabled=1;hd_ready=0;
+   assert(met_render_frame(buf,426,240,85,NULL,NULL));
+   int changes[2]={0,0};
+   for(int y=0;y<240;y++)for(int x=0;x<426;x++){
+    int i=y*426+x;
+    int changed=buf[i]!=original[i];
+    if(hd)for(int v=0;v<2;v++)for(int u=0;u<2;u++){
+     int idx=(2*y+v)*852+2*x+u;
+     changed|=sky[idx]!=hd_pixels[idx];
+    }
+    if(shaft_visible(x-85,y))assert(!changed);
+    else changes[x<85]+=changed;
+   }
+   assert((changes[0]>0)==!(mask&1)&&(changes[1]>0)==!(mask&2));
+   printf("sides %d hd %d left %d right %d\n",cy,hd,changes[1],changes[0]);
+   shaft_fill_enabled=0;
   }
  }
+ // Model a left exit one room above the shaft with an acid pool in
+ // the connected room. Check the pool cannot bleed through solid columns.
+ cells->cell_x[0]=11;cells->cell_y[0]=10;
+ cells->cell_x[1]=11;cells->cell_y[1]=11;
+ const uint8_t *wet=met_render_room_terrain(10,10);assert(wet);
+ memset(shaft_rows,0,sizeof shaft_rows);
+ uint8_t saved[64];memcpy(saved,r+0x380,64);memset(r+0x380,0,64);
+ for(int hd=0;hd<2;hd++){
+  static uint32_t dry[426*240];
+  hd_on=hd;hd_ready=0;r[0x390]=0;
+  memset(buf,0,sizeof buf);
+  hd_begin(11*256,11*240,426);shaft_backdrop(buf,426,240,85);
+  memcpy(dry,buf,sizeof buf);memcpy(sky,hd_pixels,sizeof sky);
+  r[0x390]=1;assert(shaft_doors(11,10)&2);
+  hd_begin(11*256,11*240,426);shaft_backdrop(buf,426,240,85);
+  int diff=0;
+  for(int y=0;y<240;y++)for(int x=0;x<426;x++){
+   int p=2*y*852+2*x;
+   int changed=hd?sky[p]!=hd_pixels[p]:dry[y*426+x]!=buf[y*426+x];
+   if(changed){assert(x<85&&wet[928+(x+171)/8]==0xf1);diff++;}
+  }
+  printf("pool hd %d changed %d\n",hd,diff);fflush(stdout);assert(diff>0);
+ }
+ memcpy(r+0x380,saved,64);
 }

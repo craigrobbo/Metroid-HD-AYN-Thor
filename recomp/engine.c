@@ -215,6 +215,7 @@ JNIEXPORT jint JNICALL API(frame)(JNIEnv* env,jclass cls,jint keys,jshortArray a
  int w=0,h=0;
  uint8_t pad=((keys&256)>>1)|((keys&1)<<6)|((keys&4)<<3)|((keys&8)<<1)|
              ((keys&16)>>1)|((keys&32)>>3)|((keys&64)>>5)|((keys&128)>>7);
+ shaft_fill_enabled=(effects&256)!=0;
  hd_on=wide;fx_options=effects&15;beam_strength=(effects>>4)&7;
  const uint32_t *pixels=step(pad,&w,&h);
  if(hd_ready){pixels=hd_pixels;w=852;h=480;}

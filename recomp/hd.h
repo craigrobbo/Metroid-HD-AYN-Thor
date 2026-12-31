@@ -18,3 +18,5 @@ int hds_field(uint32_t *dst,int fill_tiles);
 void hds_field_actors(uint32_t *dst,int rows);
 void hds_field_sprite(uint32_t *dst,int rows,int x,int y,int tile,int attr);
 extern int field_camera;
+extern int shaft_fill_enabled;
+void shaft_backdrop(uint32_t *out,int width,int height,int native_x0);

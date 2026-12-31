@@ -62,3 +62,10 @@ old="                if(!s->hud && s->x+col>=0"
 assert s.count(old)==1
 p.write_text(s.replace(old,"""                if(!s->hud&&!shaft_visible(s->x+col,y))continue;
 """+old)+'\n#include "shaft.h"\n')
+
+# Draw decorative terrain before lighting and actors, outside gameplay masks.
+p=Path("metroid_ws_render.c")
+s=p.read_text()
+old="    if(hd_ready)fx_room();"
+assert s.count(old)==1
+p.write_text(s.replace(old,"    if(!horiz&&shaft_fill_enabled)shaft_backdrop(out,out_w,out_h,native_x0);\n"+old))
