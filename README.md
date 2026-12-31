@@ -6,6 +6,21 @@
 
 Metroid HDS is an unofficial fan project designed to bring the original NES Metroid to the AYN Thor with enhanced visuals and a purpose-built dual-screen experience. The aim is to make Zebes feel more immersive and accessible without replacing the game that made it special.
 
+## Gameplay screenshots
+
+Actual gameplay captured on the AYN Thor, showing both displays.
+
+| Exploration in Norfair | Samus equipment |
+| :---: | :---: |
+| <img src="norfair-map.webp" width="420" alt="Norfair gameplay and detailed map"> | <img src="equipment.webp" width="420" alt="Samus equipment and collection progress"> |
+| Detailed map with explored terrain and player tracking. | Collected weapons, movement upgrades and completion percentage. |
+| **Brinstar exploration** | **Dual-screen Field Mode** |
+| <img src="brinstar-map.webp" width="420" alt="Brinstar starting room and fog of war map"> | <img src="field-mode.webp" width="420" alt="Extended vertical gameplay"> |
+| Discover the world room by room. | Extend the visible environment onto the lower screen. |
+| **Elevator departure** | **Elevator transition** |
+| <img src="elevator.webp" width="420" alt="Extended elevator shaft"> | <img src="elevator-transition.webp" width="420" alt="Elevator arriving in a new area"> |
+| View the shaft below Samus. | See the environment across both displays. |
+
 ## What Metroid HDS adds
 
 The current development direction includes:
@@ -25,7 +40,7 @@ This is not a replacement campaign or a redesign of Zebes. The goal is to retain
 
 ## Download and installation
 
-The intended first public release is **Metroid HDS v0.1** for AYN Thor (Android ARM64). The final APK and gameplay screenshots are pending publication. 
+The intended first public release is **Metroid HDS v0.1** for AYN Thor (Android ARM64). The final APK is pending publication. 
 Bring your own legally obtained original US Metroid ROM and any required HD pack from its original distribution. Do not uninstall an existing development build without backing up your saves. Installation and compatibility instructions will be confirmed against the final APK.
 
 ## Credits and acknowledgements
