@@ -84,6 +84,12 @@ Metroid HDS builds on the work of the wider Metroid and retro-development commun
 
 The Metroid HDS-specific work focuses on Android integration, dual-screen presentation, interface design and graphical enhancements. Third-party code and assets remain subject to their respective licences and creator permissions. See the repository licence and source notices for the existing development code; the final release's dependency and asset permissions must be checked before distribution.
 
+## AI-assisted development
+
+Metroid HDS has been developed with the assistance of [OpenAI Codex](https://openai.com/codex/) and ChatGPT. AI tools have been used to assist with writing and refining code, debugging, implementing features and preparing project documentation.
+
+The project's direction, feature decisions and hands-on testing on the AYN Thor are led by the project developer. We believe in being transparent about the use of AI throughout development, while recognising and crediting the original creators whose work has helped make this project possible.
+
 ## Development
 
 This is an independent, unofficial, non-commercial fan project and is not affiliated with or endorsed by Nintendo. Metroid and its characters belong to their respective rights holders.
