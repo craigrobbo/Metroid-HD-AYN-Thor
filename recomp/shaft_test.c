@@ -28,6 +28,26 @@ int main(){
  hd_begin(13*256,7*240,426);assert(memcmp(sky,hd_pixels,sizeof sky));
  puts("background passed");
  static uint32_t view[512*384];
+ // Change the cartridge palette at several positions on either side of
+ // the tunnel. Neither the backdrop nor the synthetic terrain should pop.
+ uint8_t savedPal[16];memcpy(savedPal,g_ppu_pal,16);
+ const uint8_t east[16]={15,32,16,0,15,40,25,23,15,39,17,7,15,40,22,23};
+ for(int dx=-256;dx<=256;dx+=32){
+  int ox=12*256+dx;
+  hd_begin(ox,7*240,426);
+  assert(hds_field(view,1)==192);
+  memcpy(sky,hd_pixels,sizeof sky);
+  uint32_t cols[2][4];
+  for(int i=0;i<2;i++)memcpy(cols[i],terrain_colors(3200-1+i,3,NULL),sizeof cols[i]);
+  assert(memcmp(cols[0],cols[1],sizeof cols[0]));
+  memcpy(g_ppu_pal,east,16);
+  hd_begin(ox,7*240,426);
+  assert(!memcmp(sky,hd_pixels,sizeof sky));
+  for(int i=0;i<2;i++)assert(!memcmp(cols[i],terrain_colors(3200-1+i,3,NULL),sizeof cols[i]));
+  assert(hds_field(sky,1)==192&&!memcmp(view,sky,sizeof view));
+  memcpy(g_ppu_pal,savedPal,16);
+ }
+ puts("Brinstar palette switch stable at 17 camera positions");
  for(int hd=0;hd<=1;hd++){
   hd_on=hd;hd_ready=0;
   hd_begin(11*256,10*240,426);

@@ -1,4 +1,6 @@
-# HDS Recomp 2.0 alpha 24
+# HDS Recomp 2.0 alpha 25
+
+Alpha 25 fixes Brinstar terrain colours to the centre of the blue and brown connecting tunnel. A smooth background blend spans the tunnel on both screens. Other areas, sprite palettes and cartridge fades keep their existing behaviour.
 
 Alpha 24 keeps the central 256 pixels visible throughout horizontal door scrolls. The moving shaft mask only clips scenery in the outer widescreen margins.
 
@@ -87,7 +89,7 @@ From tmp20 run bash ../recomp/link.sh media followed by ./testgame and ./testgam
 
 ### Alpha 12
 
-Vertical scrolling limits terrain and non-HUD actors to the shaft column. HD keeps the ambient backdrop in the margins. Horizontal rooms retain the expanded view. Brinstar uses the displayed camera and transition palette to select a backdrop. The Morph Ball uses eight complete frames per suit/weapon combination, aligned at the floor. Regenerate textures.bin and recompile both widescreen units after upgrading.
+Vertical scrolling limits terrain and non-HUD actors to the shaft column. HD keeps the ambient backdrop in the margins. Horizontal rooms retain the expanded view. Brinstar uses world coordinates to blend its two backdrops. The Morph Ball uses eight complete frames per suit/weapon combination, aligned at the floor. Regenerate textures.bin and recompile both widescreen units after upgrading.
 
 The host shaft test forces vertical scroll on a live gameplay frame and checks both graphics modes. It also changes the streaming cell and facing direction with a fixed camera. Real door transitions still need device testing.
 

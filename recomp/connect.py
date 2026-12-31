@@ -67,3 +67,10 @@ s=p.read_text()
 old="    if(hd_ready)fx_room();"
 assert s.count(old)==1
 p.write_text(s.replace(old,"    if(shaft_fill_enabled)shaft_backdrop(out,out_w,out_h,native_x0);\n"+old))
+
+# Use the same world column for standard terrain and fallback HD pixels.
+p=Path("metroid_ws_render.c")
+s=p.read_text()
+old="const uint32_t *colors = pal[pb];"
+assert s.count(old)==1
+p.write_text(s.replace(old,"const uint32_t *colors = terrain_colors(wx,pb,pal[pb]);"))

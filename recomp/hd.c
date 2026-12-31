@@ -14,7 +14,7 @@ static const Entry *table;
 static const uint32_t *tiles,*wall;
 static int first[256],next[65536];
 static int area,sx,sy,camera_x;
-static const uint32_t* lookup[2][4][4][256];
+static const uint32_t* lookup[3][4][4][256];
 static const uint32_t empty;
 int hd_on,hd_ready;
 uint8_t shaft_rows[240];
@@ -44,12 +44,39 @@ void hd_load(const char *path){
  hd_on=1;
 }
 static uint32_t color(uint32_t c){return (c&0xff00ff00)|((c>>16)&255)|((c&255)<<16);}
-static const uint32_t *find_tile(int sp,int pal,int t,int flip){
- const uint32_t **ptr=&lookup[sp][pal][flip][t];
+// Brinstar's only east-west crossing is the tunnel in cell (12,7).
+// Keep palette changes local to the terrain. Leave fades and sprites live.
+enum { TUNNEL_X=12*256+128 };
+static int split;
+static uint32_t terrain[2][4][4];
+static const uint32_t keys[2][4]={
+ {0x0f22121c,0x0f22121c,0x0f271107,0x0f22121c},
+ {0x0f201000,0x0f281917,0x0f271107,0x0f281617}
+};
+static void tunnel_begin(void){
+ split=0;
+ if(area||g_ram[29]||g_ram[30]!=3||g_ppu_pal[0]!=15)return;
+ int side=g_ppu_pal[13]==0x28;
+ for(int p=0;p<4;p++)for(int i=1;i<4;i++)
+  if(g_ppu_pal[p*4+i]!=((keys[side][p]>>(8*(3-i)))&63))return;
+ split=1;
+ for(int k=0;k<2;k++)for(int p=0;p<4;p++)for(int i=0;i<4;i++)
+  terrain[k][p][i]=g_nes_palette[(keys[k][p]>>(8*(3-i)))&63];
+}
+const uint32_t *terrain_colors(int wx,int pal,const uint32_t *live){
+ return split?terrain[wx>=TUNNEL_X][pal]:live;
+}
+static inline uint32_t terrain_pixel(int wx,int pal,int ci){
+ return split?terrain[wx>=TUNNEL_X][pal][ci]:g_nes_palette[g_ppu_pal[ci?pal*4+ci:0]&63];
+}
+static const uint32_t *find_tile(int sp,int pal,int t,int flip,int wx){
+ int east=!sp&&split&&wx>=TUNNEL_X;
+ const uint32_t **ptr=&lookup[east?2:sp][pal][flip][t];
  if(*ptr)return *ptr==&empty?NULL:*ptr;
  int i=pal*4+sp*16;
  uint32_t key=(sp?0xff000000u:((uint32_t)g_ppu_pal[0]<<24))|
    (g_ppu_pal[i+1]<<16)|(g_ppu_pal[i+2]<<8)|g_ppu_pal[i+3];
+ if(!sp&&split)key=keys[east][pal];
  // Pickups use the same artwork while the NES flashes palette slots.
  if(sp&&(t==0x7d||t==0x7e||t==0x8d||t==0x8e))key=0xff152138u;
  int bank=(area==2?3:area==3?2:area)*6+(sp?2:4);
@@ -88,27 +115,36 @@ static int field_x,field_y;
 // Two 8px tile rows form the last complete 16px course of blocks.
 typedef struct {uint8_t tile,palette,valid;} EdgeTile;
 static EdgeTile edge_tiles[2][33];
-static const uint32_t *field_wall;
+// Screen positions share a world-space, smoothstep blend. The artwork
+// still scrolls at its normal parallax rate beneath this fixed boundary.
+static unsigned short mix_weight[852];
+static inline uint32_t cave(int index,int screen){
+ if(area)return color(wall[area*PANEL+index]);
+ unsigned w=mix_weight[screen];
+ if(!w)return color(wall[index]);
+ if(w==256)return color(wall[5*PANEL+index]);
+ uint32_t a=wall[index],b=wall[5*PANEL+index];
+ return color(0xff000000u|((((a&0xff00ff)*(256-w)+(b&0xff00ff)*w)>>8)&0xff00ff)|
+              ((((a&0xff00)*(256-w)+(b&0xff00)*w)>>8)&0xff00));
+}
 int field_camera;
 void hd_begin(int ox,int oy,int width){
  memset(edge_tiles,0,sizeof edge_tiles);
  field_camera=width==426;field_x=ox;field_y=oy;
  area=g_ram[0x74]&15;
+ tunnel_begin();
  if(!hd_on||!table||width!=426||area>4)return;
  hd_ready=1;camera_x=ox;nhud=0;
  memset(lookup,0,sizeof lookup);
- // MapPosX can point at the other streaming cell when reversing.
- // Use the displayed camera and the actual blue/gold transition room.
- int column=(ox+128)/256;
- int gold=column>12||(column==12&&(oy+120)/240==7&&g_ppu_pal[13]==0x28);
- int panel=area==0&&gold?5:area;
+ if(!area)for(int i=0;i<852;i++){
+  int d=2*(ox-85-TUNNEL_X)+i+256;
+  mix_weight[i]=d<=0?0:d>=512?256:(d*d*(1536-2*d)+262144)>>19;
+ }
  sx=((ox-85)%768+768)%768;sy=(oy%720+720)%720;
- const uint32_t *src=wall+PANEL*panel;
- field_wall=src;
  for(int y=0;y<480;y++){
-  const uint32_t *row=src+(sy+y)*1536;int x=sx;
+  int row=(sy+y)*1536,x=sx;
   for(int i=0;i<852;i++){
-   hd_pixels[y*852+i]=color(row[x++]);
+   hd_pixels[y*852+i]=cave(row+x++,i);
    if(x==1536)x=768;
   }
  }
@@ -121,7 +157,7 @@ void hd_background(int x,int y,int n,int fine,int row,int t,int pal,uint8_t lo,u
  }
  if(!hd_ready||t==255)return;
  if((!row||y==0)&&(!fine||x==0))fx_tile(2*(x-fine),2*(y-row),t);
- const uint32_t *art=find_tile(0,pal,t,0);
+ const uint32_t *art=find_tile(0,pal,t,0,field_x+x-85);
  for(int i=0;i<n;i++){
   int shift=7-fine-i,v=((lo>>shift)&1)|(((hi>>shift)&1)<<1);
   if(art||v)put(hd_pixels+2*(y*852+x+i),art,(fine+i)*2,row*2,colors[v]);
@@ -138,7 +174,7 @@ void hd_sprite(int x,int y,int row,int t,int attr,int hud,int native_x,const uin
  }
  if(!hud&&row==0)fx_sprite(x,y,t,attr);
  int pal=attr&3;
- const uint32_t *art=hud?NULL:find_tile(1,pal,t,attr>>6);
+ const uint32_t *art=hud?NULL:find_tile(1,pal,t,attr>>6,0);
 #ifndef __ANDROID__
  if(!hud&&!art&&row==0&&x>=-7&&x<426)hd_misses++;
 #endif
@@ -245,7 +281,7 @@ int hd_map(int x,int y,uint32_t *dst){
  for(int j=0;j<30;j++)for(int i=0;i<32;i++){
   int t=src[j*32+i],a=src[960+(j/4)*8+i/4];
   int pal=(a>>((j&2)*2+(i&2)))&3;
-  const uint32_t *art=hd_ready&&t!=255?find_tile(0,pal,t,0):NULL;
+  const uint32_t *art=hd_ready&&t!=255?find_tile(0,pal,t,0,x*256+i*8):NULL;
   const uint8_t *bits=g_chr_ram+base+t*16;
   for(int v=0;v<4;v++)for(int u=0;u<4;u++){
    uint32_t best=0xff010512;int peak=0;
@@ -253,7 +289,7 @@ int hd_map(int x,int y,uint32_t *dst){
     int r=v*2+dy,k=7-u*2-dx;
     int ci=((bits[r]>>k)&1)|(((bits[r+8]>>k)&1)<<1);
     uint32_t c=art?blend(0xff010512,art[(r*2+1)*16+(7-k)*2+1]):
-     ci?g_nes_palette[g_ppu_pal[4*pal+ci]&63]:0xff010512;
+     ci?terrain_pixel(x*256+i*8,pal,ci):0xff010512;
     int light=((c>>16)&255)+2*((c>>8)&255)+(c&255);
     if(light>peak){peak=light;best=c;}
    }
@@ -267,7 +303,7 @@ int hd_map(int x,int y,uint32_t *dst){
 // A centred 256 x 192 continuation below the top viewport, at 2x scale.
 static uint8_t field_solid[192][256];
 void hds_field_sprite(uint32_t *dst,int rows,int x,int y,int tile,int attr){
- const uint32_t *art=hd_ready?find_tile(1,attr&3,tile,attr>>6):NULL;
+ const uint32_t *art=hd_ready?find_tile(1,attr&3,tile,attr>>6,0):NULL;
  const uint8_t *bits=g_chr_ram+((g_ppuctrl&8)?4096:0)+tile*16;
  for(int j=0;j<8;j++)for(int i=0;i<8;i++){
   int px=x+i,py=y+j;
@@ -495,7 +531,7 @@ void shaft_backdrop(uint32_t *out,int width,int height,int native_x0){
        if(bed&&join.wall)pool_bed(&join,above,ax,b*2+part,&t,&pal);
        if(water>=0){t=water;pal=tile_palette(above,ax,29);}
        if(t==255)continue;
-       const uint32_t *art=hd_ready?find_tile(0,pal,t,0):NULL;
+       const uint32_t *art=hd_ready?find_tile(0,pal,t,0,field_x+start-85):NULL;
        unsigned offset=art&&water>=0?pool_offset((x+(left?-1:1))*32+ax,cy*30+b*2+part):0;
        const uint8_t *bits=g_chr_ram+base+t*16;
        for(int v=0;v<8;v++){
@@ -505,7 +541,7 @@ void shaft_backdrop(uint32_t *out,int width,int height,int native_x0){
          int px=start+u;
          if((unsigned)px>=426)continue;
          int ci=((bits[v]>>(7-u))&1)|(((bits[v+8]>>(7-u))&1)<<1);
-         uint32_t color0=g_nes_palette[g_ppu_pal[ci?pal*4+ci:0]&63];
+         uint32_t color0=terrain_pixel(field_x+px-85,pal,ci);
          out[y*426+px]=color0;
          if(hd_ready)for(int j=0;j<2;j++)for(int i=0;i<2;i++){
           uint32_t *dest=hd_pixels+(2*y+j)*852+2*px+i;
@@ -588,19 +624,19 @@ int hds_field(uint32_t *dst,int fill_tiles){
    }
    // An empty cell shows only the unshaded backdrop when fill is off.
    if(fill&&!fill_tiles){t=255;pal=0;}
-   const uint32_t *art=hd_ready&&t!=255?find_tile(0,pal,t,0):NULL;
+   const uint32_t *art=hd_ready&&t!=255?find_tile(0,pal,t,0,field_x+px):NULL;
    const uint8_t *bits=g_chr_ram+base+t*16;
    for(int u=wx&7;u<8&&px<256;u++,px++){
     int ci=t==255?0:((bits[v]>>(7-u))&1)|(((bits[v+8]>>(7-u))&1)<<1);
     field_solid[j][px]=ci!=0;
-    uint32_t c=g_nes_palette[g_ppu_pal[ci?pal*4+ci:0]&63];
+    uint32_t c=terrain_pixel(field_x+px,pal,ci);
     for(int b=0;b<2;b++)for(int k=0;k<2;k++){
      uint32_t value=c;
      if(hd_ready&&(art||!ci)){
       int wy=sy+480+j*2+b,ax=sx+170+px*2+k;
       if(wy>=1440)wy-=720;
       if(ax>=1536)ax-=768;
-      value=color(field_wall[wy*1536+ax]);
+      value=cave(wy*1536+ax,170+px*2+k);
       if(art)value=blend(value,pool_texel(art,2*u+k,2*v+b,offset));
      }
      dst[(2*j+b)*512+px*2+k]=0xff000000|value;
