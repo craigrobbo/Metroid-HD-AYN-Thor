@@ -1,4 +1,6 @@
-# HDS Recomp 2.0 alpha 23
+# HDS Recomp 2.0 alpha 24
+
+Alpha 24 keeps the central 256 pixels visible throughout horizontal door scrolls. The moving shaft mask only clips scenery in the outer widescreen margins.
 
 Alpha 23 limits decorative liquid to two to four courses. The lower tabs now follow Map, Field, Samus, System for touch and controller navigation.
 

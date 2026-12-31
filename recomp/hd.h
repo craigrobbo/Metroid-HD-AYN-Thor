@@ -14,7 +14,10 @@ extern uint8_t shaft_rows[240];
 extern int shaft_shift;
 unsigned shaft_mask(int x,int y,int horizontal);
 static inline int shaft_visible(int x,int y){
- return (unsigned)(x-shaft_shift)<256 || ((unsigned)y<240 && (shaft_rows[y]&(x<0?2:1)));
+ // A moving shaft edge can cross the native viewport. Only the
+ // widescreen margins may be hidden, and only beyond the moving wall.
+ if((unsigned)x<256||(unsigned)(x-shaft_shift)<256)return 1;
+ return (unsigned)y<240 && (shaft_rows[y]&(x<shaft_shift?2:1));
 }
 int hds_field(uint32_t *dst,int fill_tiles);
 void hds_field_actors(uint32_t *dst,int rows);

@@ -980,7 +980,7 @@
 +    key(c,!textures?"NES / HD OFF":packAudio?"HD AUDIO":"NES AUDIO",253,452,271,54,textures&&packAudio);
 +    key(c,"RESET AUDIO",543,452,242,54,false);
 +   }else{
-+    setting(c,0,"VERSION","ALPHA 23",false);
++    setting(c,0,"VERSION","ALPHA 24",false);
 +    setting(c,1,"UNDERRUNS",""+underruns,false);
 +    setting(c,2,"OUTPUT",data[7]+" X "+data[8],false);
 +    setting(c,3,"WIDE FRAMES",""+data[136],false);
@@ -1251,7 +1251,7 @@
      if(!lettering(c,"PRESS START",640,py,26,380))text(c,"P R E S S    S T A R T",640,py+11,30,WHITE);
      box(c,0,660,1280,60,hd?0x65020310:0xe5020310);
 -    text(c,note.isEmpty()?"M E T R O I D   H D S       /       0.11       •       A Y N   T H O R":note,640,698,18,ice);
-+    text(c,note.isEmpty()?"M E T R O I D   H D S       /       2.0   ALPHA   23       •       A Y N   T H O R":note,640,698,18,ice);
++    text(c,note.isEmpty()?"M E T R O I D   H D S       /       2.0   ALPHA   24       •       A Y N   T H O R":note,640,698,18,ice);
      return;
     }
 @@ -917,6 +1271,6 @@

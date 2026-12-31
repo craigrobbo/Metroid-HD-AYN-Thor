@@ -1,4 +1,4 @@
-HDS Recomp 2.0 alpha 23 for Android ARM64
+HDS Recomp 2.0 alpha 24 for Android ARM64
 Personal, noncommercial build. Keep the APK and all generated game code private.
 MetroidNESRecomp by mstan and contributors, https://github.com/mstan/MetroidNESRecomp
 nesrecomp by mstan and contributors, https://github.com/RetroPortingToolKit/nesrecomp

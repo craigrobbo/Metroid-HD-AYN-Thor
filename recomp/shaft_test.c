@@ -136,6 +136,12 @@ int main(){
   assert(shaft_visible(-dx,0)&&shaft_visible(340,0));
   if(dx<85)assert(!shaft_visible(-dx-1,0));
   assert(shaft_mask(14,3,1)==3);
+  // Enter a left-facing shaft from the corridor. The door moves through
+  // the native viewport, whose first dx pixels still belong to the corridor.
+  shaft_shift=dx;
+  shaft_rows[0]=shaft_mask(11,5,1);
+  assert(shaft_rows[0]==(dx<85?2:3));
+  for(int x=-85;x<341;x++)assert(!!shaft_visible(x,0)==(x<256+dx));
  }
  shaft_shift=0;
  r[0x56]=0;
