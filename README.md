@@ -25,8 +25,7 @@ This is not a replacement campaign or a redesign of Zebes. The goal is to retain
 
 ## Download and installation
 
-The intended first public release is **Metroid HDS v0.1** for AYN Thor (Android ARM64). The final APK and gameplay screenshots are pending publication. Earlier Atlas Dual development builds are not the recommended Metroid HDS release.
-
+The intended first public release is **Metroid HDS v0.1** for AYN Thor (Android ARM64). The final APK and gameplay screenshots are pending publication. 
 Bring your own legally obtained original US Metroid ROM and any required HD pack from its original distribution. Do not uninstall an existing development build without backing up your saves. Installation and compatibility instructions will be confirmed against the final APK.
 
 ## Credits and acknowledgements
@@ -36,9 +35,9 @@ Metroid HDS builds on the work of the wider Metroid and retro-development commun
 - [Nintendo](https://www.nintendo.com/) — original Metroid game, characters and world.
 - [Aclectico — Metroid HD](https://www.zeldix.net/t2058-metroid-hd) — HD graphics and original enhancement pack. The linked community thread also credits JUD6MENT for the separate orchestral music set.
 - [Matthew Stanley / MetroidNESRecomp](https://github.com/mstan/MetroidNESRecomp) and [nesrecomp](https://github.com/mstan/nesrecomp) — recompilation technology and widescreen development referenced in the HDS development work.
-- [MesenCE / libretro](https://github.com/libretro/MesenCE) — emulator and HD-pack foundation used in earlier Atlas Dual development.
+- [MesenCE / libretro](https://github.com/libretro/MesenCE) — emulator and HD-pack foundation used during initial development.
 - [khansen / metroid-editor](https://github.com/khansen/metroid-editor/blob/master/metmap.cpp) — map layout reference.
-- [Rick N. Bruns](https://www.vgmaps.com/) — original map reference credited in earlier development documentation.
+- [Rick N. Bruns](https://www.vgmaps.com/) — original map reference.
 - [Metroid USA disassembly](https://arcarc.xmission.com/Web%20Archives/6502disassembly.com/nes-metroid/Metroid_USA.html) — game memory reference.
 
 The Metroid HDS-specific work focuses on Android integration, dual-screen presentation, interface design and graphical enhancements. Third-party code and assets remain subject to their respective licences and creator permissions. See the repository licence and source notices for the existing development code; the final release's dependency and asset permissions must be checked before distribution.
