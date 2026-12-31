@@ -25,6 +25,7 @@ gcc -O2 -Isdk/common sdk/recompiler/src/*.c -o codegen
 ./codegen user.nes --game game-cycle-usa.toml --cycle-accurate --output-prefix game --cycle-seed-file cyc_seeds_usa.txt
 python3 ../recomp/shot.py
 python3 ../recomp/movement.py
+python3 ../recomp/handoff.py
 python3 ../recomp/art.py "$pack"
 python3 ../recomp/textures.py "$pack"
 python3 ../recomp/media.py "$pack"

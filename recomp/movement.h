@@ -1,7 +1,7 @@
 // All inputs are sampled on the simulation thread. Leave legacy pads untouched.
 int hds_easy,hds_modern,hds_weather,hds_keys,hds_crouch,hds_aim;
 static int lowered;
-static int fresh,previous,buffered,prior_shot[3];
+static int fresh,previous,buffered;
 static void clear_motion(int start){
  fresh=start;previous=buffered=hds_crouch=hds_aim=0;
 }
@@ -15,7 +15,6 @@ static uint8_t input_frame(uint8_t key){
  if((edge&512)&&ground)key|=4;
  else if((edge&512)&&ball)key|=8;
  if(!hds_modern)return key;
- for(int j=0;j<3;j++)prior_shot[j]=r[976+16*j];
  if(edge&128)buffered=6;
  if(ground&&buffered){key|=128;buffered=0;}
  if(buffered){buffered--;if(r[776]<128)key&=~128;}
@@ -55,12 +54,14 @@ static void after_frame(void){
  if((r[768]==1||r[768]==2)&&r[776]<4&&!r[0x64]&&!r[0x72]){
   unsigned vy=r[0x312]+6;r[0x312]=vy;r[776]+=vy>>8;
  }
- if(!hds_aim&&!hds_crouch)return;
- for(int j=0;j<3;j++){
-  uint8_t *p=r+976+16*j;
-  if(prior_shot[j]||!(*p==1||*p==2||*p==3||*p==11))continue;
+}
+// Apply to the actual slot after velocity initialisation, even if it
+// was still occupied at the beginning of this simulation tick.
+void hds_fire(unsigned index){
+  if(!hds_modern||(!hds_aim&&!hds_crouch)||index<0xd0||index>0xf0||(index&15))return;
+  uint8_t*r=(void*)cyc_cpu_ram(),*p=r+768+index;
   int dx=(int8_t)p[9],speed=abs(dx);
-  if(!speed)continue;
+  if(!speed)return;
   int dy=hds_crouch?(lowered?4:8):0;
   if(hds_aim){
    int diag=(speed*181+128)/256;
@@ -70,7 +71,6 @@ static void after_frame(void){
    if(hds_aim==2){p[14]=r[782];p[12]=r[780];}
   }
   if(p[13]+dy>=0&&p[13]+dy<240)p[13]+=dy;
- }
 }
 #include "shot_x.h"
 uint8_t pipe_poll(uint16_t addr,uint8_t v){

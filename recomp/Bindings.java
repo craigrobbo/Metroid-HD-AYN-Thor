@@ -3,10 +3,17 @@ package uk.thor.atlas;
 // Android KeyEvent codes. Fixed directions and Back keep navigation recoverable.
 final class Bindings {
  static final String[] actions={"Jump","Fire","Missiles","Start","Pause","Next tab","Previous tab","Morph ball","Aim down","Aim up"};
- static final int[] defaults={97,100,99,108,109,103,102,96,104,105};
+ static final int[] defaults={96,99,100,108,109,103,102,97,104,105};
  static final int[] codes={96,97,99,100,102,103,104,105,106,107,108,109};
- static final String[] labels={"A","B","X","Y","L1","R1","L2","R2","L3","R3","Start","Select"};
+ static final String[] labels={"B","A","Y","X","L1","R1","L2","R2","L3","R3","Start","Select"};
+ // Android reports positions in Xbox order. The Thor prints B at the
+ // bottom and Y on the left. Keep explicit remaps from the old build.
+ static final int[] legacy={97,100,99,108,109,103,102,96,104,105};
  int[] keys=defaults.clone();
+ void restore(int[] saved,boolean old){
+  if(old&&java.util.Arrays.equals(saved,legacy))return;
+  for(int i=0;i<keys.length;i++)bind(i,saved[i]);
+ }
  static String name(int code){
   for(int i=0;i<codes.length;i++)if(codes[i]==code)return labels[i];
   return "";

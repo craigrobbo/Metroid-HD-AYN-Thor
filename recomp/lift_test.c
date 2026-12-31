@@ -22,6 +22,7 @@ int main(void){
   }
   step(i<420&&i%90<4?16:0,&w,&h);cyc_audio_read(pcm,4096);
   if(i>=720){
+   assert(hd_ready);
    hds_field(view,1);
    if((r[116]&15)==1){
     switched=1;

@@ -10,10 +10,24 @@ static void stance(int x,int y,int flip,int suit,int behind,const uint8_t*opaque
   int column=(hds_crouch?3:0)+(hds_aim<0?1:hds_aim?2:0);
   const uint32_t *art=user_hd+((suit&2)+!flip)*56*336+column*56;
   int centre=2*x+(flip?16:48);
-  for(int j=0;j<63;j++)for(int i=-40;i<40;i++){
+  // Keep the extra rows above the visor. Sample the last section of
+  // the level barrel in its local coordinates so both diagonals have
+  // the same rounded rim and shadow, including the kneeling frames.
+  const uint32_t *level=user_hd+(suit&2)*56*336;
+  for(int j=-12;j<63;j++)for(int i=-40;i<40;i++){
    int px=centre+i,py=2*y+1+j;
    if((unsigned)px>=852||(unsigned)py>=480||(behind&&opaque[py/2*426+px/2]))continue;
-   uint32_t c=art[(10+j*43/63)*336+(i+40)*56/80];
+   int u=(i+40)*56/80,v=(630+j*43)/63;
+   uint32_t c=art[v*336+u];
+   if(hds_aim){
+    int dx=(flip?u:55-u)-42,dy=v-(hds_crouch?9:0)-(hds_aim<0?12:32);
+    int along=((dx+hds_aim*dy)*181+128)>>8;
+    int across=((dy-hds_aim*dx)*181+128)>>8;
+    if(along>=-3&&along<=4&&abs(across)<=3){
+     uint32_t cap=level[(23+across)*336+43+along];
+     if(cap>>24)c=cap;
+    }
+   }
    if(c)hd_pixels[py*852+px]=blend(hd_pixels[py*852+px],c);
   }
   return;

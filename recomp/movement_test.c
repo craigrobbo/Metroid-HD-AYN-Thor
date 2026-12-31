@@ -15,12 +15,12 @@ int main(void){
  after_frame();assert(ram[781]==177&&ram[769]==15);
  assert(input_frame(4)==0&&hds_crouch);after_frame();
  input_frame(0);after_frame();assert(input_frame(4)==4&&!hds_crouch);
- for(int d=1;d<=3;d++)for(int facing=-1;facing<=1;facing+=2){
+ for(int slot=0xd0;slot<=0xf0;slot+=16)for(int d=1;d<=3;d++)for(int facing=-1;facing<=1;facing+=2){
   ram[768]=d==3?2:0;hds_keys=d==3?0:d*1024;
-  ram[976]=0;input_frame(d==3?68:64);
-  ram[976]=1;ram[985]=4*facing;ram[989]=120;
-  after_frame();assert((int8_t)ram[985]==(d==3?0:3*facing));
-  assert((int8_t)ram[984]==(d==3?4:d==1?3:-3));
+  uint8_t *p=ram+768+slot;p[0]=4;input_frame(d==3?68:64);
+  p[0]=slot==0xe0?11:1;p[9]=4*facing;p[13]=120;
+  hds_fire(slot);after_frame();assert((int8_t)p[9]==(d==3?0:3*facing));
+  assert((int8_t)p[8]==(d==3?4:d==1?3:-3));
  }
  hds_keys=3072;assert(input_frame(0)==8);
  ram[0x49]=2;

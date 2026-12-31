@@ -82,12 +82,11 @@ static void room_start(void){
  for(int i=0;i<W;i++)fluid[i]=H;
 }
 void fx_tile(int x,int y,int t){
- if(!(fx_options&ROOM))return;
  if(t==0xf0||t==0xf1||(zone==1&&(t==0xba||t==0xbb))){
   for(int i=clamp(x,W);i<clamp(x+16,W);i++)if(y<fluid[i])fluid[i]=y;
   return;
  }
- if(count>=80)return;
+ if(!(fx_options&ROOM)||count>=80)return;
  int type=0;
  if(zone==0&&t==0x0e)type=1;
  else if(zone==0&&t==0x60)type=2;
@@ -101,7 +100,37 @@ void fx_tile(int x,int y,int t){
 static int pulse(int phase,int span){
  return abs(wrap(clockfx+phase,span*2)-span);
 }
+// Refract the background only, before actors or HUD. Source columns
+// are real visible pools, never the decorative fill below the viewport.
+extern int hds_weather;
+static void heat(void){
+ if(!hds_weather||(zone!=1&&zone!=3))return;
+ float t=(cyc_ring_frame%3600)*.00174532925f;
+ float wave[232];
+ for(int d=0;d<232;d++){
+  float a=(232-d)/232.f;
+  wave[d]=a*(92*sinf(.071f*d+27*t)+44*sinf(.131f*d+41*t));
+ }
+ for(int x=1;x<W-1;x++){
+  int surface=fluid[x];
+  if(surface>=H||surface<=0)continue;
+  int span=1;
+  while(span<24&&x>=span&&x+span<W&&fluid[x-span]==surface&&fluid[x+span]==surface)span++;
+  float scale=span/24.f;
+  int phase=(int)(10*sinf((x+camx)*.039f+9*t)+6*sinf((x+camx)*.081f-13*t));
+  for(int d=1;d<=surface&&d<200;d++){
+   int off=(surface-d)*W+x;
+   int w=(int)(scale*wave[d+16+phase]);
+   if(!w)continue;
+   uint32_t a=hd_pixels[off],b=hd_pixels[off+(w>0?1:-1)];
+   w=abs(w);
+   hd_pixels[off]=0xff000000u|((((a&0xff00ff)*(256-w)+(b&0xff00ff)*w)>>8)&0xff00ff)|
+                             ((((a&0xff00)*(256-w)+(b&0xff00)*w)>>8)&0xff00);
+  }
+ }
+}
 void fx_room(void){
+ heat();
  if(!(fx_options&ROOM))return;
  int tint=hues[zone];
  for(int n=0;n<count;n++){

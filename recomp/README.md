@@ -1,4 +1,11 @@
-# HDS Recomp 2.0 alpha 26
+# HDS Recomp 2.0 alpha 27
+
+### Alpha 27
+
+- Reconstruct the departing elevator camera from the destination slot during the bank change. Read the live PPU for the outgoing tiles. The lift test now checks HD on every frame.
+- Apply aim at the cartridge projectile creation instruction after position setup. The check covers each projectile slot even when it is recycled on the firing frame. Keep the complete diagonal muzzle and extra headroom when aiming up.
+- Interpret the Thor face buttons by physical position. B jumps, Y shoots, X toggles missiles and A morphs. The launcher uses A to select and B to go back. Preserve custom mappings and migrate untouched Alpha 26 defaults.
+- Limit heat shimmer to air immediately above visible Norfair and Ridley pools. The phase follows simulation time. The effect runs before the actor and HUD passes, separately from room lighting. Use System > Atmosphere to disable. Run the heat harness with `bash ../recomp/link.sh heat && ./testgame` from the private build folder.
 
 ### Alpha 26
 
