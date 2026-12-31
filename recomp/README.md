@@ -1,4 +1,14 @@
-# HDS Recomp 2.0 alpha 28
+# HDS Recomp 2.0 alpha 29
+
+### Alpha 29
+
+- In dual-display mode use the lower screen to select Original or Easy, enhanced movement, HD settings, System, cartridge and texture import. Press Start or tap Start Game on the upper screen. D-pad, A and B also operate setup. Single-display mode retains the original launcher.
+- Load HD texture pack accepts the HD 2.0 ZIP or its outer distribution ZIP. The importer reads only PNG regions defined by the private build layout. Menu art, angled pose overrides, map previews and audio use the existing bundled resources. Re-run textures.py with the private pack to generate assets/hd-layout.txt before packaging.
+- System → Display separates Lighting from Beam Glow. Audio gives HD Audio its own row. Controls shows a schematic of both halves of the handheld.
+- Advanced has independent overlays. GAME counts simulation updates, POST counts successful upper surface submissions, UI counts lower View draws, and FIELD counts new Field bitmaps drawn. Hz reports the display mode. These counters cannot confirm physical panel scanout.
+- Advanced → Cheats offers infinite energy, infinite missiles and eight equipment switches. Equipment changes take effect in gameplay, including after resuming from pause. The two beam replacements are mutually exclusive. Quick saves can retain changes. Infinite resource switches clear on return to the launcher.
+- The lift room keeps its side mask on return. Death wipes the lower view to black over 460 ms and clears the actor cache at the transition to the menu. Gameplay restores the panel.
+- From the private build directory run `bash ../recomp/link.sh lift && ./testgame` and repeat with restart, assist and shaft. The lift check simulates both directions with the original USA cartridge.
 
 ### Alpha 28
 

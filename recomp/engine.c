@@ -30,8 +30,28 @@ int recomp_atomic_file_store(const char*path,const void*data,size_t len){
 #include "media.h"
 void hds_volume(int music,int sfx);
 #include "movement.h"
+static int dying,posts,assists,gear_mask,gear_value;
+static int borrowed_ammo;
+static void assist(void){
+ uint8_t*r=(void*)cyc_cpu_ram();
+ if(r[29]||r[30]!=3||r[768]==7||r[768]==8)return;
+ size_t n;uint8_t *m=(void*)cyc_cart_ram(&n);
+ if(!m||n<=0x87a)return;
+ if(assists&1){r[262]=0x90;r[263]=9+16*(m[0x877]>6?6:m[0x877]);}
+ if(assists&2){
+  if(!m[0x87a])borrowed_ammo=1;
+  m[0x879]=m[0x87a]?m[0x87a]:5;
+ }else if(borrowed_ammo){
+  if(!m[0x87a]){m[0x879]=0;r[0x10e]=0;}
+  borrowed_ammo=0;
+ }
+ if(gear_mask){
+  m[0x878]=(m[0x878]&~gear_mask)|(gear_value&gear_mask);
+  gear_mask=0;
+ }
+}
 static int boot(const char*path){
- clear_motion(1);
+ dying=posts=assists=gear_mask=borrowed_ammo=0;clear_motion(1);
  fx_reset();media_reset();
  FILE*fp=fopen(path,"rb");if(!fp)return 0;
  size_t len=131088;uint8_t*d=malloc(len);if(!d){fclose(fp);return 0;}
@@ -50,10 +70,16 @@ static int boot(const char*path){
  return 1;
 }
 static const uint32_t *step(uint8_t key,int *w,int *h){
- cyc_video_apply_pending();
+ assist();cyc_video_apply_pending();
  cyc_set_controller(0,input_frame(key));
 
- cyc_run_frame();after_frame();
+ cyc_run_frame();after_frame();assist();
+ const uint8_t *state=cyc_cpu_ram();
+ if(!dying&&!state[29]&&(state[768]==7||state[768]==8))dying=1;
+ if(dying==1&&(state[29]||state[30]==4)){
+  met_actors_reset();fx_reset();dying=2;
+ }
+ if(dying&&!state[29]&&state[30]==3&&state[768]!=7&&state[768]!=8)dying=0;
  cyc_presentation_sync();metroid_ws_post_nmi(cyc_ring_frame);
  cyc_render_frame_done();
  field_camera=hd_ready=0;
@@ -146,11 +172,11 @@ JNIEXPORT jboolean JNICALL API(restore)(JNIEnv* env,jclass cls,jbyteArray raw){
   if(data){ok=cyc_state_load((uint8_t*)data,n,err,sizeof err);
    (*env)->ReleaseByteArrayElements(env,raw,data,JNI_ABORT);}
  }else ok=cyc_state_load_file(slotpath,err,sizeof err);
- if(ok){clear_motion(0);fx_reset();media_reset();cyc_presentation_sync();}
+ if(ok){dying=gear_mask=borrowed_ammo=0;clear_motion(0);fx_reset();media_reset();cyc_presentation_sync();}
  return ok;
 }
 JNIEXPORT void JNICALL API(closeCore)(JNIEnv* env,jclass cls){
- media_reset();metroid_ws_disable();
+ media_reset();metroid_ws_disable();hd_release();
 }
 static void present(const uint32_t *pixels,int w,int h){
  if(!pixels||!window||w<=0||h<=0)return;
@@ -169,7 +195,7 @@ static void present(const uint32_t *pixels,int w,int h){
    }
   }
  }
- ANativeWindow_unlockAndPost(window);
+ if(!ANativeWindow_unlockAndPost(window))posts++;
 }
 JNIEXPORT jboolean JNICALL API(roomPixels)(JNIEnv* env,jclass cls,jint id,jintArray pixels){
  static uint32_t room[128*120];
@@ -214,12 +240,19 @@ static void readout(JNIEnv* env,jintArray stats,int w,int h){
   if(v[135]>=240||!(cells->cell_x[nt]>=0 && cells->cell_y[nt]>=0))v[2]=255;
   v[136]=met_render_stats()->frames_wide;
   (*env)->SetIntArrayRegion(env,stats,0,137,v);
+  if((*env)->GetArrayLength(env,stats)>=139){
+   jint extra[]={dying,posts};
+   (*env)->SetIntArrayRegion(env,stats,137,2,extra);
+  }
  }
 }
 JNIEXPORT void JNICALL API(refresh)(JNIEnv* env,jclass cls,jintArray stats){
  readout(env,stats,width,height);
 }
-JNIEXPORT jint JNICALL API(frame)(JNIEnv* env,jclass cls,jint keys,jshortArray audio,jintArray stats,jboolean wide,jint effects,jint music,jint sfx){
+JNIEXPORT jint JNICALL API(frame)(JNIEnv* env,jclass cls,jint keys,jshortArray audio,jintArray stats,jboolean wide,jint effects,jint music,jint sfx,jint cheats,jint edits){
+ assists=cheats;
+ int mask=(edits>>8)&255;
+ gear_mask|=mask;gear_value=(gear_value&~mask)|(edits&mask);
  int pack=media&&wide&&(effects&128);
  if(pack_playing!=pack){media_reset();pack_playing=pack;}
  hds_volume(music,sfx);

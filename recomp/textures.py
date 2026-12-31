@@ -110,3 +110,24 @@ with (assets/'textures.bin').open('wb') as fp:
    ball=frame.crop(frame.getbbox())
    assert ball.size==(24,24)
    fp.write(pose_bytes(ball))
+
+# Private address book for the Android importer. The v2.0 layout is
+# fixed. Only pixel regions can be replaced, never native lookup tables.
+with (assets/'hd-layout.txt').open('w') as out:
+ offset=12+16*len(entries)
+ def region(name,x,y,w,h,pose=False):
+  global offset
+  print(name,x,y,w,h,offset,int(pose),sep='|',file=out)
+  offset+=w*h*4
+ for i,x,y in tiles:region(images[i],x,y,16,16)
+ for n in ['brinstar-blue','norfair1','kraid','tourian','ridley1','brinstar-gold']:
+  region(n+'.png',0,0,1536,1440)
+ for sheet in (2,26,29,30):
+  for y in (0,128,256,384,832,960,1088,1216,1344,1472,528,688):
+   region(images[sheet],0,y,640,80 if y in (528,688) else 64,True)
+ for sheet in (2,26,29,30):
+  im=read(images[sheet])
+  for x in range(0,256,32):
+   left,top,_,_=im.crop((x,2496,x+32,2544)).getbbox()
+   region(images[sheet],x+left,2496+top,24,24,True)
+ assert offset==(assets/'textures.bin').stat().st_size

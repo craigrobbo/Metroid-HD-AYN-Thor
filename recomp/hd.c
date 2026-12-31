@@ -23,6 +23,12 @@ unsigned hd_misses,hd_poses;
 #endif
 uint32_t hd_pixels[852*480];
 #define PANEL (1536*1440)
+static const void *mapped_pack;
+static size_t mapped_size;
+void hd_release(void){
+ if(mapped_pack)munmap((void*)mapped_pack,mapped_size);
+ mapped_pack=NULL;table=NULL;tiles=wall=NULL;hd_ready=0;
+}
 void hd_load(const char *path){
  if(table)return;
  int f=open(path,O_RDONLY);struct stat st;
@@ -34,6 +40,7 @@ void hd_load(const char *path){
  if(memcmp(p,"HDS4",4)||count>65535||images>60000||12+count*sizeof(Entry)+images*1024+6*PANEL*4+4*800*640*4+4*8*24*24*4!=st.st_size){
   munmap((void*)p,st.st_size);return;
  }
+ mapped_pack=p;mapped_size=st.st_size;
  table=(const Entry*)(p+3);tiles=(const uint32_t*)(table+count);
  wall=tiles+images*256;
  memset(first,255,sizeof first);
@@ -393,7 +400,10 @@ static int shaft_open(int x,int y){
  return 0;
 }
 unsigned shaft_mask(int x,int y,int horizontal){
- if(!horizontal)return shaft_doors(x,y);
+ // Arrival switches to horizontal before leaving the elevator cell.
+ // Preserve its door mask until the next doorway starts scrolling.
+ if(!horizontal||(g_ram[800]==1&&!g_ram[0x56]&&!shaft_shift&&
+     g_ram[80]==x&&g_ram[79]==y))return shaft_doors(x,y);
  if(!g_ram[0x56]||abs(shaft_shift)>=85||!shaft_open(x,y))return 3;
  unsigned doors=shaft_doors(x,y);
  // Always protect the side facing the moving viewport.

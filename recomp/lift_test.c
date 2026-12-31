@@ -9,7 +9,7 @@ int main(void){
  hd_load("assets/textures.bin");assert(boot("user.nes"));
  int w,h,switched=0,arrived=0,mapped=0;short pcm[4096];
  fx_options=15;shaft_fill_enabled=1;hds_weather=1;
- for(int i=0;i<1600;i++){
+ for(int i=0;i<2450;i++){
   uint8_t*r=(void*)cyc_cpu_ram();
   if(i==720){
    int x=22,y=11;MetWsCells*c=(MetWsCells*)met_render_cells();
@@ -20,9 +20,11 @@ int main(void){
    r[0x320]=2;r[0x32f]=1;r[0x32e]=128;r[0x32d]=131;
    r[0x30e]=128;r[0x30d]=112;r[0x300]=9;
   }
-  step(i<420&&i%90<4?16:0,&w,&h);cyc_audio_read(pcm,4096);
+  step(i<420&&i%90<4?16:i>1520&&i<1650?8:0,&w,&h);cyc_audio_read(pcm,4096);
   if(i>=720){
    assert(hd_ready);
+   if(i==720)assert(shaft_rows[90]==2);
+   if(i>=2210)assert(r[80]==22&&r[79]==11&&r[800]==1&&shaft_rows[90]==2);
    hds_field(view,1);
    if((r[116]&15)==1){
     switched=1;
