@@ -126,6 +126,21 @@ int main(){
  // leaving the centre PPU and the status counter out of the pixel counts.
  MetWsCells *cells=(MetWsCells*)met_render_cells();
  assert(shaft_doors(10,11)&1);
+ // The left wall rolls out of sight, then rolls back on the return trip.
+ uint8_t oldDoor=r[0x56];
+ r[0x56]=1;
+ for(int dx=0;dx<=85;dx++){
+  shaft_shift=-dx;
+  shaft_rows[0]=shaft_mask(13,3,1);
+  assert(shaft_rows[0]==(dx<85?1:3));
+  assert(shaft_visible(-dx,0)&&shaft_visible(340,0));
+  if(dx<85)assert(!shaft_visible(-dx-1,0));
+  assert(shaft_mask(14,3,1)==3);
+ }
+ shaft_shift=0;
+ r[0x56]=0;
+ assert(shaft_mask(13,3,1)==3);
+ r[0x56]=oldDoor;
  for(int k=0;k<3;k++){
   int cy=(int[]){11,14,7}[k],mask=(int[]){0,2,1}[k];
   for(int n=0;n<2;n++){cells->cell_x[n]=11;cells->cell_y[n]=cy+n;}

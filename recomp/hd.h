@@ -11,8 +11,10 @@ void hd_finish(void);
 int hd_map(int x,int y,uint32_t *dst);
 unsigned shaft_doors(int cx,int cy);
 extern uint8_t shaft_rows[240];
+extern int shaft_shift;
+unsigned shaft_mask(int x,int y,int horizontal);
 static inline int shaft_visible(int x,int y){
- return (unsigned)x<256 || ((unsigned)y<240 && (shaft_rows[y]&(x<0?2:1)));
+ return (unsigned)(x-shaft_shift)<256 || ((unsigned)y<240 && (shaft_rows[y]&(x<0?2:1)));
 }
 int hds_field(uint32_t *dst,int fill_tiles);
 void hds_field_actors(uint32_t *dst,int rows);

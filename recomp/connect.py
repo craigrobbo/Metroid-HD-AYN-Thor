@@ -37,16 +37,14 @@ p=Path("metroid_ws_render.c")
 s=p.read_text()
 mark="    hd_begin(origin_x,origin_y,out_w);"
 assert s.count(mark)==1
-s=s.replace(mark,"""    if(horiz)memset(shaft_rows,3,sizeof shaft_rows);
-    else {
-        int column=floordiv(origin_x+128,256);
-        for(int y=0;y<240;){
-            int cy=floordiv(origin_y+y,240);
-            int end=(cy+1)*240-origin_y;
-            if(end>240)end=240;
-            memset(shaft_rows+y,shaft_doors(column,cy),end-y);
-            y=end;
-        }
+s=s.replace(mark,"""    int column=floordiv(origin_x+128,256);
+    shaft_shift=column*256-origin_x;
+    for(int y=0;y<240;){
+        int cy=floordiv(origin_y+y,240);
+        int end=(cy+1)*240-origin_y;
+        if(end>240)end=240;
+        memset(shaft_rows+y,shaft_mask(column,cy,horiz),end-y);
+        y=end;
     }
 """+mark)
 old="            src = cell_source(cx, cy, rx >> 3, ty,"
@@ -68,4 +66,4 @@ p=Path("metroid_ws_render.c")
 s=p.read_text()
 old="    if(hd_ready)fx_room();"
 assert s.count(old)==1
-p.write_text(s.replace(old,"    if(!horiz&&shaft_fill_enabled)shaft_backdrop(out,out_w,out_h,native_x0);\n"+old))
+p.write_text(s.replace(old,"    if(shaft_fill_enabled)shaft_backdrop(out,out_w,out_h,native_x0);\n"+old))
