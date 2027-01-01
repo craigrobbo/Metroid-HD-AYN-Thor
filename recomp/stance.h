@@ -14,6 +14,8 @@ static void stance(int row,int x,int y,int flip,int suit,int behind,const uint8_
   // the level barrel in its local coordinates so both diagonals have
   // the same rounded rim and shadow, including the kneeling frames.
   const uint32_t *level=user_hd+(suit&2)*56*336;
+  // Left-facing missile stance in the imported suit sheet, frame 0.
+  const uint32_t *missile=wall+6*PANEL+(((suit&2)+1)*800+128)*640;
   int air=g_ram[768]==2||(g_ram[768]==1&&(g_ram[788]==24||g_ram[776]));
   int running=!air&&(row==1||row==3||row==11||g_ram[768]==1);
   int stride=(camera_x+x-85+(flip?-8:8))*(flip?1:-1);
@@ -26,14 +28,22 @@ static void stance(int row,int x,int y,int flip,int suit,int behind,const uint8_
    if((unsigned)px>=852||(unsigned)py>=480||(behind&&opaque[py/2*426+px/2]))continue;
    int u=(i+40)*56/80,v=(630+j*43)/63;
    uint32_t c=art[v*336+u];
-   if(hds_aim){
+   if(hds_aim&&g_ram[0x10e]){
+    // Rotate in output pixels so the two thin jaws survive scaling.
+    // Align the band and opening around source pixel (26,20).
+    int dx2=(flip?2*i+1:-2*i-1)-42;
+    int dy2=2*j+1-(hds_aim<0?7:65)-(hds_crouch?26:0);
+    int mx=(53*256-181*(dx2+hds_aim*dy2))>>9;
+    int my=(41*256+181*(dy2-hds_aim*dx2))>>9;
+    // Include transparent pixels to remove the closed rim between jaws.
+    if(mx>=17&&mx<=29&&my>=14&&my<=26)c=missile[my*640+mx];
+   }else if(hds_aim){
     int dx=(flip?u:55-u)-42,dy=v-(hds_crouch?9:0)-(hds_aim<0?12:32);
     int along=((dx+hds_aim*dy)*181+128)>>8;
     int across=((dy-hds_aim*dx)*181+128)>>8;
     if(along>=-3&&along<=4&&abs(across)<=3){
      uint32_t cap=level[(23+across)*336+43+along];
      if(cap>>24)c=cap;
-     if(g_ram[0x10e]&&along>=0&&abs(across)<=2)c=abs(across)==2?0xff247850:along<2?0xff193222:0xff080e0e;
     }
    }
    if(!hds_crouch&&(running||air)&&j>=31){

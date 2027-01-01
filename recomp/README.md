@@ -1,4 +1,4 @@
-# Build Metroid HDS 0.2 (private test)
+# Build Metroid HDS 0.2.1 (private test)
 
 The Android ARM64 build is personal and noncommercial. It generates native game code from your cartridge and converts resources from your local HD archive. Keep the build directory, signing key and resulting APK private. See [credits and licences](NOTICE.txt).
 

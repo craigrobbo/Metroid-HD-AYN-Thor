@@ -705,9 +705,9 @@
     if(!lettering(c,name,x,y,size,width))text(c,name,x,y+size*.34f,size+2,WHITE);
    }
 +  final int cyan=0xff48f4ff,mint=0xff5affa5,black=0xff020617,steel=0xff2367d8;
-+  final String alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789%+−/‹";
++  final String alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789%+−/‹&";
 +  // Each pair of hex digits is a vertical column, low bit at top.
-+  final String[] font={"7e0909097e","7f49494936","3e41414122","7f4141221c","7f49494941","7f09090901","3e41415172","7f0808087f","41417f4141","2040413f01","7f08142241","7f40404040","7f020c027f","7f0408107f","3e4141413e","7f09090906","3e4151215e","7f09192946","4649494931","01017f0101","3f4040403f","1f2040201f","7f2018207f","6314081463","0304780403","6151494543","3e5149453e","00427f4000","6249514946","2241494936","1814127f10","2745454539","3e49494932","0171090503","3649494936","264949493e","6324182463","08083e0808","0808080808","6010080403","0814224100"};
++  final String[] font={"7e0909097e","7f49494936","3e41414122","7f4141221c","7f49494941","7f09090901","3e41415172","7f0808087f","41417f4141","2040413f01","7f08142241","7f40404040","7f020c027f","7f0408107f","3e4141413e","7f09090906","3e4151215e","7f09192946","4649494931","01017f0101","3f4040403f","1f2040201f","7f2018207f","6314081463","0304780403","6151494543","3e5149453e","00427f4000","6249514946","2241494936","1814127f10","2745454539","3e49494932","0171090503","3649494936","264949493e","6324182463","08083e0808","0808080808","6010080403","0814224100","3649552250"};
 +  final Bitmap[] glyphs=new Bitmap[font.length];
 +  void label(Canvas c,String str,float x,float y,float h,float limit,int color){
 +   String s=str.toUpperCase(Locale.ROOT);
@@ -1243,7 +1243,7 @@
 +   }else if(page==1){
 +    setting(c,0,"HD TEXTURES",textures?"ON":"OFF",textures);
 +    int[] flags={0,1,2,4};
-+    String[] names={"FOG & HAZE EFFECTS","LIGHTING EFFECTS","PARTICLE EFFECTS","SCREEN SHAKE"};
++    String[] names={"FOG & HAZE","LIGHTING EFFECTS","PARTICLE EFFECTS","SCREEN SHAKE"};
 +    for(int j=0;j<4;j++){
 +     boolean on=j==0?weather:(effects&flags[j])!=0;
 +     setting(c,j+1,names[j],textures?(on?"ON":"OFF"):"HD ONLY",textures&&on);
@@ -1264,7 +1264,7 @@
 +    setting(c,1,"LOWER FPS",showRate?"ON":"OFF",showRate);
 +    setting(c,2,"CHEATS","OPEN ›",false);
 +    setting(c,3,"AUDIO UNDERRUNS",""+underruns,false);
-+    setting(c,4,"VERSION 0.2",topHz()+" / "+panelHz()+" Hz",false);
++    setting(c,4,"VERSION 0.2.1",topHz()+" / "+panelHz()+" Hz",false);
     }
 -   text(c,px<0?"STANDBY":upgraded?"VARIA SUIT":"POWER SUIT",400,495,17,px<0?MUTED:upgraded?GOLD:TEAL);
 -   int gear=nav.abilities<<8;
@@ -1672,7 +1672,7 @@
      if(!lettering(c,"PRESS START",640,py,26,380))text(c,"P R E S S    S T A R T",640,py+11,30,WHITE);
      box(c,0,660,1280,60,hd?0x65020310:0xe5020310);
 -    text(c,note.isEmpty()?"M E T R O I D   H D S       /       0.11       •       A Y N   T H O R":note,640,698,18,ice);
-+    text(c,note.isEmpty()?"M E T R O I D   H D S       /       0.2       •       A Y N   T H O R":note,640,698,18,ice);
++    text(c,note.isEmpty()?"M E T R O I D   H D S       /       0.2.1       •       A Y N   T H O R":note,640,698,18,ice);
      return;
     }
 @@ -917,6 +1571,6 @@
