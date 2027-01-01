@@ -1264,7 +1264,7 @@
 +    setting(c,1,"LOWER FPS",showRate?"ON":"OFF",showRate);
 +    setting(c,2,"CHEATS","OPEN ›",false);
 +    setting(c,3,"AUDIO UNDERRUNS",""+underruns,false);
-+    setting(c,4,"VERSION 0.2.2",topHz()+" / "+panelHz()+" Hz",false);
++    setting(c,4,"VERSION 0.2.3",topHz()+" / "+panelHz()+" Hz",false);
     }
 -   text(c,px<0?"STANDBY":upgraded?"VARIA SUIT":"POWER SUIT",400,495,17,px<0?MUTED:upgraded?GOLD:TEAL);
 -   int gear=nav.abilities<<8;
@@ -1672,7 +1672,7 @@
      if(!lettering(c,"PRESS START",640,py,26,380))text(c,"P R E S S    S T A R T",640,py+11,30,WHITE);
      box(c,0,660,1280,60,hd?0x65020310:0xe5020310);
 -    text(c,note.isEmpty()?"M E T R O I D   H D S       /       0.11       •       A Y N   T H O R":note,640,698,18,ice);
-+    text(c,note.isEmpty()?"M E T R O I D   H D S       /       0.2.2       •       A Y N   T H O R":note,640,698,18,ice);
++    text(c,note.isEmpty()?"M E T R O I D   H D S       /       0.2.3       •       A Y N   T H O R":note,640,698,18,ice);
      return;
     }
 @@ -917,6 +1571,6 @@

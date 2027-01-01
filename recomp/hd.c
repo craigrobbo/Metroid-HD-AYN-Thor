@@ -465,14 +465,26 @@ static void fill_course(FillCourse *out,const uint8_t *src,int cx,int cy,int row
 // Each column keeps its floor for several courses, then becomes shaft rock.
 typedef struct {
  const uint8_t *wall;
- int col;
+ int col,lift;
  uint8_t depth[16],donor[15][16];
 } Underpass;
 static void underpass_init(Underpass *join,int cx,int cy,int right){
  int adj=cx+(right?1:-1);
  if(cy<1||cy>=32||(unsigned)adj>=32||field_zone(adj,cy-1)!=field_zone(cx,cy-1)||
-    !(shaft_doors(cx,cy-1)&(right?1:2))||!(shaft_doors(adj,cy-1)&(right?2:1))||
-    !shaft_open(adj,cy-1)||(shaft_doors(adj,cy)&(right?2:1)))return;
+    !(shaft_doors(cx,cy-1)&(right?1:2))||!(shaft_doors(adj,cy-1)&(right?2:1)))return;
+ // A descending lift can cross an area boundary immediately below
+ // the doorway. Only read the floor and rails in the upper bank.
+ if(field_zone(cx,cy-1)==area&&lift_rails(adj,cy-1)){
+  const uint8_t *rails=met_render_room_terrain(adj,cy-1);
+  if(rails&&rails[896+14]==0xa4&&rails[896+17]==0xa5){
+   // Whole blocks measured from the door. Leave most of the pit open.
+   static const uint8_t lip[]={1,2,2,3,3,4,6,9,12};
+   join->lift=1;
+   for(int d=0;d<16;d++)join->depth[right?15-d:d]=d<9?lip[d]:15;
+   return;
+  }
+ }
+ if(!shaft_open(adj,cy-1)||(shaft_doors(adj,cy)&(right?2:1)))return;
  const uint8_t *wall=field_next(adj,cy);
  if(!wall)return;
  int col=right?0:30,n=0,choices[15];
@@ -491,6 +503,10 @@ static void underpass_init(Underpass *join,int cx,int cy,int right){
 }
 static void underpass_tile(const Underpass *join,const uint8_t *floor,int column,int row,int *t,int *pal){
  int d=column/2,b=row/2;
+ if(join->lift){
+  if(b>=join->depth[d]&&!wet_block(floor+896+2*d)){*t=255;*pal=0;}
+  return;
+ }
  if(!join->wall||b>=15||b<join->depth[d]||*t==255||wet_block(floor+896+2*d))return;
  int u=join->col+(column&1),v=2*join->donor[b][d]+(row&1);
  *t=join->wall[v*32+u];*pal=tile_palette(join->wall,u,v);
@@ -534,21 +550,26 @@ void shaft_backdrop(uint32_t *out,int width,int height,int native_x0){
   if(end>height)end=height;
   if(shaft_rows[first]==3){first=end;continue;}
   const uint8_t *src=met_render_room_terrain(x,cy);
-  for(int left=0;left<2&&src;left++){
+  for(int left=0;left<2;left++){
    if(shaft_rows[first]&(left?2:1))continue;
    const uint8_t *above=pool_above(x,cy,left);
    int cx=x+(left?-1:1);
    Underpass join={0};
-   if(above&&!field_next(cx,cy))underpass_init(&join,cx,cy,left);
+   if((unsigned)cx<32&&cy>0&&!field_next(cx,cy)&&
+      (above||field_zone(x,cy-1)==area)){
+    underpass_init(&join,cx,cy,left);
+    if(join.lift)above=met_render_room_terrain(cx,cy-1);
+   }
+   if(join.lift?!above:!src)continue;
    int col=left?0:30,choices[15],count=0;
-   for(int b=0;b<15;b++){
+   for(int b=0;!join.lift&&b<15;b++){
     const uint8_t *p=src+b*64+col;
     if(p[0]!=255&&p[1]!=255&&p[32]!=255&&p[33]!=255&&!wet_block(p))choices[count++]=b;
    }
    for(int b=0;b<15;b++){
     if(top+16*b>=end||top+16*b+16<=first)continue;
     FillCourse course;
-    if(join.wall)fill_course(&course,above,cx,cy,b);
+    if(join.wall||join.lift)fill_course(&course,above,cx,cy,b);
     for(int d=0;d<6;d++){
      unsigned seed=1+((((area*32+cy)*32+x)*2+left)*16+b)*8+d;
      fill_pick(&seed);
@@ -564,8 +585,8 @@ void shaft_backdrop(uint32_t *out,int width,int height,int native_x0){
       if(bed)water=-1;
       for(int part=0;part<2;part++){
        int y0=top+b*16+part*8,ty=donor*2+part,tx=col+half;
-       int t=src[ty*32+tx],pal=tile_palette(src,tx,ty);
-       if(join.wall){
+       int t=join.lift?255:src[ty*32+tx],pal=join.lift?0:tile_palette(src,tx,ty);
+       if(join.wall||join.lift){
         int u=2*course.block[ax/2]+(ax&1),v=28+part;
         int ft=above[v*32+u],fp=tile_palette(above,u,v);
         if(ft!=255){
@@ -662,7 +683,8 @@ int hds_field(uint32_t *dst,int fill_tiles){
      EdgeTile edge=edge_tiles[1][(px+(scroll&7))/8];
      if(edge.valid){liquid=liquid_body(edge.tile);tint=edge.palette;}
     }
-    int right=border[side][0].wall?(border[side][1].wall&&column>=16):1;
+    int right=!(border[side][0].wall||border[side][0].lift)||
+              ((border[side][1].wall||border[side][1].lift)&&column>=16);
     if(src&&liquid<0)underpass_tile(&border[side][right],src,column,depth/8,&t,&pal);
     if(liquid>=0&&depth/16>=pool_courses(x+side,cy+(fill_start[side]!=0),column))
      pool_bed(&border[side][right],src,column,depth/8,&t,&pal);

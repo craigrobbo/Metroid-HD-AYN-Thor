@@ -243,6 +243,25 @@ int main(){
   printf("vertical overlap hd %d match %d/16320\n",hd,match);fflush(stdout);
   assert(match==85*192);
  }
+ // Compare the corridor floor with the same rocks passing the lift.
+ for(int hd=0;hd<2;hd++){
+  hd_on=hd;hd_ready=0;shaft_shift=0;
+  hd_begin(21*256,11*240,426);
+  assert(hds_field(view,1)==192);
+  memset(shaft_rows,0,sizeof shaft_rows);
+  hd_begin(22*256,12*240,426);
+  memset(buf,0,sizeof buf);
+  shaft_backdrop(buf,426,240,85);
+  int match=0,rocks=0;
+  for(int y=0;y<192;y++)for(int x=0;x<85;x++){
+   if(!buf[y*426+x])continue;
+   rocks++;
+   uint32_t top=hd?hd_pixels[2*y*852+2*x]:buf[y*426+x];
+   match+=!((top^view[2*y*512+2*(171+x)])&0xffffff);
+  }
+  printf("lift hd %d match %d rocks %d\n",hd,match,rocks);fflush(stdout);
+  assert(rocks>0&&match==rocks&&rocks<85*80);
+ }
  // Connected Brinstar pool. Compare all shared liquid and bed pixels.
  for(int hd=0;hd<2;hd++){
   hd_on=hd;hd_ready=0;
