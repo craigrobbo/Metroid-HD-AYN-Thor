@@ -468,21 +468,23 @@ typedef struct {
  int col,lift;
  uint8_t depth[16],donor[15][16];
 } Underpass;
+// Depth in complete blocks, measured outwards from either lift wall.
+static const uint8_t lift_depth[16]={1,2,2,3,3,4,6,9,12,15,15,15,15,15,15,15};
+static const uint8_t *descending_lift(int x,int y){
+ if(y<0||field_zone(x,y)!=area)return NULL;
+ const uint8_t *s=met_render_room_terrain(x,y);
+ return s&&s[896+14]==0xa4&&s[896+17]==0xa5&&s[896+15]==255&&s[896+16]==255?s:NULL;
+}
 static void underpass_init(Underpass *join,int cx,int cy,int right){
  int adj=cx+(right?1:-1);
  if(cy<1||cy>=32||(unsigned)adj>=32||field_zone(adj,cy-1)!=field_zone(cx,cy-1)||
     !(shaft_doors(cx,cy-1)&(right?1:2))||!(shaft_doors(adj,cy-1)&(right?2:1)))return;
  // A descending lift can cross an area boundary immediately below
  // the doorway. Only read the floor and rails in the upper bank.
- if(field_zone(cx,cy-1)==area&&lift_rails(adj,cy-1)){
-  const uint8_t *rails=met_render_room_terrain(adj,cy-1);
-  if(rails&&rails[896+14]==0xa4&&rails[896+17]==0xa5){
-   // Whole blocks measured from the door. Leave most of the pit open.
-   static const uint8_t lip[]={1,2,2,3,3,4,6,9,12};
-   join->lift=1;
-   for(int d=0;d<16;d++)join->depth[right?15-d:d]=d<9?lip[d]:15;
-   return;
-  }
+ if(descending_lift(adj,cy-1)){
+  join->lift=1;
+  for(int d=0;d<16;d++)join->depth[right?15-d:d]=lift_depth[d];
+  return;
  }
  if(!shaft_open(adj,cy-1)||(shaft_doors(adj,cy)&(right?2:1)))return;
  const uint8_t *wall=field_next(adj,cy);
@@ -549,7 +551,8 @@ void shaft_backdrop(uint32_t *out,int width,int height,int native_x0){
   if(cy>=32)break;
   if(end>height)end=height;
   if(shaft_rows[first]==3){first=end;continue;}
-  const uint8_t *src=met_render_room_terrain(x,cy);
+  const uint8_t *room=met_render_room_terrain(x,cy);
+  const uint8_t *lift=descending_lift(x,cy-1);
   for(int left=0;left<2;left++){
    if(shaft_rows[first]&(left?2:1))continue;
    const uint8_t *above=pool_above(x,cy,left);
@@ -560,9 +563,14 @@ void shaft_backdrop(uint32_t *out,int width,int height,int native_x0){
     underpass_init(&join,cx,cy,left);
     if(join.lift)above=met_render_room_terrain(cx,cy-1);
    }
+   // Opposite the corridor, continue the closed metal wall into
+   // the empty margin. Never extend it through a connected door.
+   int stack=lift&&!join.lift&&!(shaft_doors(x,cy-1)&(left?2:1));
+   const uint8_t *src=stack?lift:room;
+   if(stack)above=NULL;
    if(join.lift?!above:!src)continue;
    int col=left?0:30,choices[15],count=0;
-   for(int b=0;!join.lift&&b<15;b++){
+   for(int b=0;!stack&&!join.lift&&b<15;b++){
     const uint8_t *p=src+b*64+col;
     if(p[0]!=255&&p[1]!=255&&p[32]!=255&&p[33]!=255&&!wet_block(p))choices[count++]=b;
    }
@@ -573,7 +581,9 @@ void shaft_backdrop(uint32_t *out,int width,int height,int native_x0){
     for(int d=0;d<6;d++){
      unsigned seed=1+((((area*32+cy)*32+x)*2+left)*16+b)*8+d;
      fill_pick(&seed);
-     int donor=b;
+     if(stack&&b>=lift_depth[d])continue;
+     // Finish each support with a solid block from the platform.
+     int donor=stack?(b+1==lift_depth[d]?8:6):b;
      if(d&&count&&!wet_block(src+b*64+col))donor=choices[fill_pick(&seed)%count];
 
      for(int half=0;half<2;half++){

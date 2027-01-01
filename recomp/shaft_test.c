@@ -254,6 +254,8 @@ int main(){
   shaft_backdrop(buf,426,240,85);
   int match=0,rocks=0;
   for(int y=0;y<192;y++)for(int x=0;x<85;x++){
+   // Metal supports and rock share the same mirrored silhouette.
+   assert(!!buf[y*426+x]==!!buf[y*426+425-x]);
    if(!buf[y*426+x])continue;
    rocks++;
    uint32_t top=hd?hd_pixels[2*y*852+2*x]:buf[y*426+x];
@@ -261,6 +263,7 @@ int main(){
   }
   printf("lift hd %d match %d rocks %d\n",hd,match,rocks);fflush(stdout);
   assert(rocks>0&&match==rocks&&rocks<85*80);
+  for(int y=0;y<240;y++)for(int x=85;x<341;x++)assert(!buf[y*426+x]);
  }
  // Connected Brinstar pool. Compare all shared liquid and bed pixels.
  for(int hd=0;hd<2;hd++){
