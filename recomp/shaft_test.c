@@ -166,6 +166,26 @@ int main(){
  shaft_shift=0;
  r[0x56]=0;
  assert(shaft_mask(13,3,1)==3);
+ // The elevator has no walled shaft opening. Its right margin must
+ // scroll with the chamber even before/after the door flag changes.
+ for(int pass=0;pass<2;pass++){
+  r[0x56]=pass;
+  for(int step=0;step<=85;step++){
+   int dx=pass?85-step:step;
+   shaft_shift=dx;
+   unsigned mask=shaft_mask(22,11,1);
+   assert(mask==(dx<85?2:3));
+   memset(shaft_rows,mask,sizeof shaft_rows);
+   hd_begin(22*256-dx,11*240,426);
+   memset(buf,0,sizeof buf);
+   shaft_backdrop(buf,426,240,85);
+   for(int x=0;x<426;x++){
+    assert(!!shaft_visible(x-85,40)==(x<341+dx));
+    assert(!!buf[40*426+x]==(x>=341+dx));
+   }
+  }
+ }
+ shaft_shift=0;
  r[0x56]=oldDoor;
  for(int k=0;k<3;k++){
   int cy=(int[]){11,14,7}[k],mask=(int[]){0,2,1}[k];

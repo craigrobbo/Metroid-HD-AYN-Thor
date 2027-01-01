@@ -399,6 +399,18 @@ static int shaft_open(int x,int y){
  }
  return 0;
 }
+// The elevator's open pit has no outer walls. Identify the paired
+// guide rails at either end even while the active actor changes rooms.
+static int lift_rails(int x,int y){
+ if((unsigned)x>=32||(unsigned)y>=32)return 0;
+ const uint8_t *s=met_render_room_terrain(x,y);
+ if(!s)return 0;
+ for(int row=0;row<=28;row+=28){
+  const uint8_t *p=s+32*row;
+  if(p[14]==0xa4&&p[17]==0xa5&&p[15]==255&&p[16]==255)return 1;
+ }
+ return 0;
+}
 unsigned shaft_mask(int x,int y,int horizontal){
  // Arrival switches to horizontal before leaving the elevator cell.
  // Preserve its door mask until the next doorway starts scrolling.
@@ -406,7 +418,8 @@ unsigned shaft_mask(int x,int y,int horizontal){
      g_ram[80]==x&&g_ram[79]==y&&
      met_render_cells()->cell_x[g_ram[0x32c]&1]==x&&met_render_cells()->cell_y[g_ram[0x32c]&1]==y&&
      ((g_ram[0x30c]^g_ram[0x32c])&1)==0))return shaft_doors(x,y);
- if(!g_ram[0x56]||abs(shaft_shift)>=85||!shaft_open(x,y))return 3;
+ if(abs(shaft_shift)>=85)return 3;
+ if(!lift_rails(x,y)&&(!g_ram[0x56]||!shaft_open(x,y)))return 3;
  unsigned doors=shaft_doors(x,y);
  // Always protect the side facing the moving viewport.
  return doors?(doors|(shaft_shift<0?1:shaft_shift>0?2:0)):3;
