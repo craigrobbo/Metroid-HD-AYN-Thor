@@ -28,3 +28,4 @@ void shaft_backdrop(uint32_t *out,int width,int height,int native_x0);
 const uint32_t *terrain_colors(int wx,int pal,const uint32_t *live);
 
 void hd_release(void);
+int hds_rocket(uint32_t*,int,int,int,int,int,int,const uint8_t*,const uint8_t*);

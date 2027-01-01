@@ -155,6 +155,10 @@ static void nes_pose(uint32_t*out,int width,int left,const uint8_t*opaque,int at
    int sy=v+(rear&&air?(vy<0?5:vy>0?2:4)*(v-17)/9:0);
    i=(unsigned)sx<24&&sy<32?user_pose[sy*96+sx]:0;
   }
+  if(g_ram[0x10e]&&(hds_aim==1||hds_aim==-1)&&i==3){
+   int tip=(hds_aim<0?4:16)+(hds_crouch?8:0);
+   if((u==20||u==21)&&v==tip){out[y*width+x]=0xff07142a;continue;}
+  }
   if(i)out[y*width+x]=g_nes_palette[g_ppu_pal[16+4*pose_palette+(i==1?1:5-i)]&63];
  }
 }

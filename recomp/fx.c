@@ -1,3 +1,4 @@
+#include "cyc_core.h"
 // Presentation only. World particles use the same camera as the widescreen tiles.
 #include "fx.h"
 #include "shot_x.h"
@@ -230,8 +231,7 @@ void fx_sprite(int x,int y,int t,int attr){
   spill(x,y,80,64,c,46+pulse(0,48)/4);
  }
  if(t==0x7d)lamp(x+8,y+8,70+abs(clockfx%48-24)/2,0x218aff);
- if(t==0x30)beam(x,y,0xffa749);
- if(t==0x4c)beam(x,y,0x70caff);
+ if(t==0x30||t==0x4c){size_t len=0;const uint8_t*r=cyc_cart_ram(&len);int gear=r&&len>0x878?r[0x878]:0;beam(x,y,gear&64?0xb243ff:gear&128?0x318aff:0xffa749);}
 }
 static void impact(int x,int y){
 #ifndef __ANDROID__

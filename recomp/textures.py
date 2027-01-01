@@ -34,6 +34,8 @@ for line in lines:
  door_bg=sheet==40 and t==0xa0 and bank==4
  if sheet==40 and not door_bg and (bank!=2 or t not in (0xf,0x1f,0x2f,0x6a,0x6b,0x6c,4,0x30,0x3d,0x3e,0x4c,0x4e,0x75)):continue
  if not door_bg and sheet in (40,2,26,27,28,29,30,31,32,25):bank=255
+ # The pack aliases zero-suit explosion tiles onto the ordinary purple Waver pair.
+ if sheet==3 and bank==3 and t in (0xd0,0xd1) and pal.upper()=="FF152138":continue
  if sheet==3 and bank==3:bank=2
  if sheet in (11,43,61,62):bank={11:8,43:14,61:20,62:26}[sheet]
  if sheet in (44,):bank=16

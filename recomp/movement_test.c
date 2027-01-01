@@ -30,4 +30,20 @@ int main(void){
  clear_motion(0);hds_keys=0;ram[768]=2;ram[776]=2;assert(input_frame(68)==64&&hds_aim==2);
  ram[768]=1;ram[776]=0;ram[788]=0;input_frame(69);assert(!hds_aim);
  ram[788]=24;input_frame(68);assert(hds_aim==2);
+ // A pipe must lie inside [scroll,scroll+256) in Easy only.
+ ram[0x49]=2;
+ for(int nt=0;nt<2;nt++)for(int scroll=0;scroll<256;scroll++)for(int x=0;x<512;x++){
+  ram[255]=nt;ram[253]=scroll;ram[0x72b]=x;ram[0x72c]=nt^(x>>8);
+  hds_easy=0;assert(hds_read(0x728,7)==7);
+  hds_easy=1;assert((hds_read(0x728,7)==7)==(x>=scroll&&x<scroll+256));
+ }
+ for(int aim=-1;aim<=1;aim+=2)for(int facing=-1;facing<=1;facing+=2){
+  uint8_t*p=ram+976;p[0]=2;p[9]=4*facing;hds_aim=aim;hds_fire(208);hds_aim=0;
+  int dx=0,dy=0;
+  int wave[]={-7,-5,-1,1,5,7,7,5,1,-1,-5,-7};
+  for(int i=0;i<12;i++){
+   p[8]=wave[i];dx+=(int8_t)hds_read(985,p[9]);dy+=(int8_t)hds_read(984,p[8]);
+  }
+  assert(dx==36*facing&&dy==36*aim);
+ }
 }

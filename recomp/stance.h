@@ -33,6 +33,7 @@ static void stance(int row,int x,int y,int flip,int suit,int behind,const uint8_
     if(along>=-3&&along<=4&&abs(across)<=3){
      uint32_t cap=level[(23+across)*336+43+along];
      if(cap>>24)c=cap;
+     if(g_ram[0x10e]&&along>=0&&abs(across)<=2)c=abs(across)==2?0xff247850:along<2?0xff193222:0xff080e0e;
     }
    }
    if(!hds_crouch&&(running||air)&&j>=31){

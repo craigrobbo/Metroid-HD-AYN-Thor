@@ -1,9 +1,9 @@
-HDS Recomp 2.0 alpha 30 for Android ARM64
+Metroid HDS 0.2 for AYN Thor, Android ARM64
 Personal, noncommercial build. Keep the APK and all generated game code private.
 MetroidNESRecomp by mstan and contributors, https://github.com/mstan/MetroidNESRecomp
 nesrecomp by mstan and contributors, https://github.com/RetroPortingToolKit/nesrecomp
 Both use the PolyForm Noncommercial License 1.0.0, included in assets.
-Android host, controller, dual-display UI and build adaptations in the feature/recomp-android branch.
+Android host, controller, dual-display UI and build adaptations in this repository.
 Metroid belongs to Nintendo. Converted gameplay and interface artwork comes from the player's Metroid HD pack.
 
 emu2413 v1.5.9, Copyright (C) 2020 Mitsutaka Okazaki
@@ -29,3 +29,127 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
+
+Metroid HD 2.0 • Aclectico and contributors. Original credits and terms follow.
+
+#Credits#
+-My work in this hack involved spending many hours remastering graphics from various sources to make them work in the proper format.
+	-I tried to stay as close as possible to a consistent art style that reflects work done in the official series - Not too cartoony, but also not too photorealistic.
+	-Arranging the PNG files in a way Mesen could read them was interesting and was like putting together a very complicated puzzle.
+-I then used various features of Mesen to debug and enhance the pack with more advanced conditions via the bundled "hire.txt" and ".ips" files.
+-I also used Editroid to make minor layout adjustments to a couple of areas within the game.
+-Tile Layer Pro was useful in eliminating certain "ghost" glitches caused by the base graphics.
+-In addition, my efforts involved selecting, converting, trimming, and making small adjustments to sound files that were utilized for custom music and custom sound effects.
+	-Versions of the music tracks do exist with a full-blown orchestra. However, I do not believe those types of versions fit well in this patch (even though Mesen has the capability to handle "higher" quality music).
+-Lastly, I also merged the existing Metroid mOTHER+99 hack by Maximum Potion and Psyklax into the final product.
+	-To all of you Candy Crush players who think the original Metroid is way too difficult - you're welcome :P
+
+-KYA: Performed the heavy lifting with programming. The following would not have been possible without KYA's extensive support. KYA also assisted with debugging.
+	-Custom start and ending screen.
+	-"Five frame" running animation functionality.
+	-Custom backgrounds for gameplay (the standard game simply uses a black background).
+	-Custom music.
+	-Custom sound effects.
+	-Automap functionality.
+	-Integrating many prior hacks into the unified package.
+		*Be sure to check out KYA's Castlevania HD pack at: https://yadi.sk/d/0zE50gqu3ZECcj
+-Sour: Developed the Mesen NES emulator.
+-mkwong98: Provided assistance in implementing an improved jumping animation for Samus.
+-Cubear: Provided programming support needed for the Mother Brain explosion sound as well as the opening and closing door sounds.
+-Nintendo: This one should be obvious - they created the Metroid series and most of the original artwork for the series.
+	-Unless it is mentioned in the "Additional Credits" section, I probably used an existing sprite as a starting point when remastering something.
+-P0ZN0: Helped with door mechanic improvements. Most enemies now disappear during door transitions - No more cheap Rinka door deaths! Also, helped implement a more predictable bomb laying mechanic.
+		*Be sure to check out P0ZN0's Super Mochtroid hack out at: https://www.romhacking.net/hacks/5463/
+-Spooniest: Helped adjust the pitch for one of the "GotAnItem" .ogg files.
+-delta7890: Identified a number of graphic glitches that required adjustment.
+-snarfblam, Infinity's End, DemickXII, dACE, Maximum Potion, and Psyklax: These individuals created hacks that enhanced the original Metroid experience (animated environments, save functionality, beam stacking, etc.). Details are below.
+
+	Metroid + Saving (v 0.3) - snarfblam: http://www.romhacking.net/hacks/1186/
+	Minimap
+	Savefiles
+	Beamstacking
+	Better icebeam and bombs
+
+	MDbtroid - Infinity’s End: http://www.romhacking.net/hacks/1219/
+	Nicer titlescreen
+	Nicer endings
+	Updated run animation
+	Updated player sprite (suited and suitless)
+	Updated enemy sprites
+	Enlarged and updated Kraid and Ridley
+	Updated Mother Brain
+	Various updated tiles
+
+	‘Roidz - DemickXII: http://www.romhacking.net/hacks/1240/
+	Nicer background tiles
+	Animated lava, doors and elevators
+	Animated corridors
+	Animated Norfair (Ridley level)
+	Animated Tourian (Mother Brain level)
+	Various updated tiles
+
+	Metroid mOTHER - dACE: https://www.romhacking.net/hacks/1988/
+	Created one big hack that allowed all three hacks above to work together
+
+	Metroid 99 - Maximum Potion: https://www.romhacking.net/community/1075/
+	Full player health when starting and continuing
+
+	Metroid mOTHER+99 - Psyklax: https://www.romhacking.net/hacks/3640/
+	Full player health when starting and continuing (integrated into the Metroid mOTHER hack)
+
+
+#Additional Credits#
+-Some additional sources for art and music needed to be more heavily modified than others to fit in the context of this HD pack.
+A list is available below of additional sources that were used for art and music.
+	-Rev 2.0 ending screen sky: Thanks to Norma2D. https://twitter.com/norma_2d/status/1374371658920722441/photo/1
+	-Rev 2.0 ending screen Samus. Thanks to Kercy: https://twitter.com/KdeKercy/status/1636192811136475138/photo/1
+	-Rev 2.0 Samus Art: Thanks to Omegachaino. https://www.deviantart.com/omegachaino/art/Metroid-walk-pixel-upgrade-707544847
+	-Rev 2.0 Mother Brain and Kraid: Thanks to Phill Gonzales. https://www.artstation.com/artwork/e060J6
+	-Rev 2.0 Environment Tiles: Thanks to Hyrule452. https://www.deviantart.com/hyrule452/art/Metroid-Brinstar-NES-883198274
+	-Rev 2.0 Pause Screen UI: Note - While, TeamSCU did not have direct involvement in Metroid: HD, elements of the pause screen UI are adjusted variants from Prime 2D.
+	-Rev 2.0 Pause Screen Samus With Armor: Thanks Physix.  https://pixeljoint.com/forum/forum_posts.asp?TID=26233
+	-Rev 2.0 Pause Screen Samus Zero Suit: Thanks to Raidouzero. https://www.pinterest.com/pin/137922807324076258/
+	-Rev 2.0 Ridley: Thanks to Chad. https://twitter.com/cornchipwarrior/status/1613719121388003329/photo/1
+	-Rev 2.0 Chozo Pillars: Thanks to Hydorah. https://www.spriters-resource.com/custom_edited/metroidcustoms/sheet/80885/
+	-Rev 2.0 Game Over Screen: Thanks to Miguel Blanco. https://wall.alphacoders.com/big.php?i=1136440
+	-Rev 2.0 Alternate Orchestral Music Conversion: Thanks to JUD6MENT. https://www.youtube.com/channel/UCgNpvG1jbT90XIaZRrEdMig
+	-Rev 2.0 Alternate Orchestral Music: Thanks to VGmusic Revisited. https://www.youtube.com/@vgmusicrevisited8668/videos
+	-Rev 2.0 Alternate Orchestral Music - Ridley Boss: Thanks to The Noble Demon.
+	-Rev 2.0 Alternate Orchestral Music - Kraid Boss: Thanks to The Blake Robinson Symphonic Orchestra.
+	-Ending screen rev 1.0: Thanks to VariaZim. This pack uses heavily modified background work from art originally created for the AM2R "cover": https://variazim.deviantart.com/art/AM2R-Cover-art-660934493
+	-Fusion end screen: Special thanks to Infinity's End: https://www.deviantart.com/metroiddatabase/art/The-Suits-of-Samus-Aran-199677973
+	-8-Bit running animation: Special thanks to Omegachaino https://www.deviantart.com/omegachaino/art/Metroid-Walk-Upgrade-703095424
+	-Chozo statue: Thanks to WIP. https://rpgmaker.net/games/2/images/10780/
+	-Fusion Samus variant: Thanks to Rundas45: https://www.deviantart.com/darkwalkerunleashed/art/Metroid-Unleashed-Samus-new-Design-376085286
+	-For the Zero Suit Samus sprites - Limitations with the scale and rendering method of the game required reductions and alterations to these art sources. Most would probably agree they look much better in the original form.
+		*Check out the original picture files in all their glory using the link at the right of each entry to view the impressive work done by these artists.
+			-Zero Suit Samus facing forward: Thanks to Exaelart. https://exaelart.deviantart.com/art/Samus-Aran-Zero-Suit-446508701
+			-Zero Suit Samus facing to the side: Thanks to Riklaionel. https://riklaionel.deviantart.com/art/Samus-Zero-Suit-SSB4-512421596
+			-Zero Suit Samus in ending screen: Thanks to elgwen. https://www.deviantart.com/art/Samus-587652038
+	-Kraid theme music: Thanks to strugglepoo. https://www.youtube.com/watch?v=gW0AlJoeiPw
+	-Title screen music (and all "AnalogSynth" music): Thanks to Luminist. https://www.youtube.com/watch?v=Q6fceLfjB4s
+	-Brinstar theme music: Thanks to Jorge Fuentes. https://www.youtube.com/watch?v=Hiedtn2MVcg
+	-Credits theme: Thanks to Patricio Herrera. https://www.youtube.com/watch?v=E4OVX8fgwzg
+	-Brinstar theme variant 1: Thanks to Metaquarius. http://old.metroidconstruction.com/patches.php?x=top
+	-Brinstar theme variant 2: Thanks to Patricio Herrera. https://www.youtube.com/watch?v=xL1lxLxtNWw
+	-Brinstar theme variant 3: Thanks to kottpower. https://www.youtube.com/watch?v=uIc4j-EGrQ4
+	-Norfair theme variant: Thanks to Patricio Herrera. https://www.youtube.com/watch?v=ekGq85P1W0I
+	-Ridley theme variant: Thanks to Metaquarius. http://old.metroidconstruction.com/patches.php?x=top
+	-Evacuate theme variant: Thanks to PikaXRich Mixer. https://www.youtube.com/watch?v=94xTBvgMhZw&t=142s
+#Legal#
+  Permission to use, copy, modify and/or distribute this HD pack in both binary
+  and source form, for non-commercial purposes, is hereby granted without
+  fee, providing that this license information and copyright notice appear
+  with all copies and any derived work.
+  This software is provided 'as-is', without any express or implied
+  warranty. In no event shall the authors be held liable for any damages
+  arising from the use of this software or derivatives of this software.
+  Metroid: HD is freeware for PERSONAL USE only. Commercial users should
+  seek permission of the copyright holders first. Commercial use includes,
+  but is not limited to, charging money for Metroid: HD or software derived from
+  Metroid: HD, including Metroid: HD or derivatives in commercial game bundles, and/or
+  using Metroid: HD as a promotion for your commercial product.
+  Bug fixes and improvements to the pack should be forwarded to the author so
+  everyone can benefit from the modifications in any future versions.
+  Metroid, Nintendo, Super NES, and Super Nintendo Entertainment System are trademarks of
+  Nintendo Co., Limited and its subsidiary companies.

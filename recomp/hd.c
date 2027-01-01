@@ -403,7 +403,9 @@ unsigned shaft_mask(int x,int y,int horizontal){
  // Arrival switches to horizontal before leaving the elevator cell.
  // Preserve its door mask until the next doorway starts scrolling.
  if(!horizontal||(g_ram[800]==1&&!g_ram[0x56]&&!shaft_shift&&
-     g_ram[80]==x&&g_ram[79]==y))return shaft_doors(x,y);
+     g_ram[80]==x&&g_ram[79]==y&&
+     met_render_cells()->cell_x[g_ram[0x32c]&1]==x&&met_render_cells()->cell_y[g_ram[0x32c]&1]==y&&
+     ((g_ram[0x30c]^g_ram[0x32c])&1)==0))return shaft_doors(x,y);
  if(!g_ram[0x56]||abs(shaft_shift)>=85||!shaft_open(x,y))return 3;
  unsigned doors=shaft_doors(x,y);
  // Always protect the side facing the moving viewport.
@@ -681,4 +683,47 @@ int hds_field(uint32_t *dst,int fill_tiles){
  if(actor_rows)hds_field_actors(dst,actor_rows);
  if(hd_ready)lift_fade(dst,512*384);
  return 192;
+}
+
+// Sample both halves as one image so the centre seam also rotates.
+int hds_rocket(uint32_t *out,int width,int margin,int x,int y,int t,int attr,const uint8_t *opaque,const uint8_t *chr){
+ int flip=!!(attr&64),right=(t==0x5f)^flip;
+ int cx=x+8-right*8,cy=y+4,best=20,angle=0;
+ for(int i=0;i<3;i++){
+  const uint8_t*p=g_ram+976+16*i;
+  if(*p!=11||!p[8])continue;
+  int dx=(int8_t)p[9],dy=(int8_t)p[8];
+  if(dx&&((dx>0)!=flip))continue;
+  int ax=(int8_t)(p[14]-field_x-cx+margin);
+  int ay=(p[13]-field_y-cy+8040)%240-120;
+  int dist=abs(ax)+abs(ay);
+  if(dist<best){best=dist;angle=dx?(dy<0?-1:1)*(dx<0?-1:1):2;}
+ }
+ if(!angle)return 0;
+ if(right)return 1;
+ const uint32_t*parts[2]={NULL,NULL};
+ if(hd_ready)for(int k=0;k<2;k++)parts[k]=find_tile(1,attr&3,94+k,attr>>6,0);
+ int scale=hd_ready?2:1;
+ for(int j=-10*scale;j<10*scale;j++)for(int i=-10*scale;i<10*scale;i++){
+  int px=cx*scale+i,py=cy*scale+j;
+  if((unsigned)px>=width*scale||(unsigned)py>=240*scale)continue;
+  int index=py/scale*width+px/scale;
+  if(((attr&32)&&opaque[index])||!shaft_visible(px/scale-margin,py/scale))continue;
+  int u=angle==2?(flip?j:-1-j):((181*(i+angle*j)+(angle>0?181:0))>>8);
+  int v=angle==2?(flip?-1-i:i):((181*(j-angle*i)+(angle<0?181:0))>>8);
+  u+=8*scale;v+=4*scale;
+  if((unsigned)u>=16*scale||(unsigned)v>=8*scale)continue;
+  if(flip)u=16*scale-1-u;
+  if(attr&128)v=8*scale-1-v;
+  int part=u/(8*scale);
+  if(hd_ready&&parts[part]){
+   uint32_t*d=hd_pixels+py*852+px;
+   *d=blend(*d,parts[part][16*v+u%16]);
+  }else{
+   const uint8_t*b=chr+(94+part)*16+v/scale;
+   int bit=7-(u/scale%8),c=((b[0]>>bit)&1)|((b[8]>>bit&1)<<1);
+   if(c)(hd_ready?hd_pixels:out)[py*width*scale+px]=g_nes_palette[g_ppu_pal[16+4*(attr&3)+c]&63];
+  }
+ }
+ return 1;
 }

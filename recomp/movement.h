@@ -67,7 +67,9 @@ static void after_frame(void){
 }
 // Apply to the actual slot after velocity initialisation, even if it
 // was still occupied at the beginning of this simulation tick.
+static signed char wave_dir[3];
 void hds_fire(unsigned index){
+  if(index>=208&&index<=240&&!(index&15))wave_dir[(index-208)/16]=0;
   if(!hds_modern||(!hds_aim&&!hds_crouch)||index<0xd0||index>0xf0||(index&15))return;
   uint8_t*r=(void*)cyc_cpu_ram(),*p=r+768+index;
   int dx=(int8_t)p[9],speed=abs(dx);
@@ -75,10 +77,28 @@ void hds_fire(unsigned index){
   int dy=hds_crouch?(lowered?4:8):0;
   if(hds_aim){
    int diag=(speed*181+128)/256;
+   if(p[0]==2)wave_dir[(index-208)/16]=hds_aim;
    p[9]=hds_aim==2?0:dx<0?-diag:diag;
    p[8]=hds_aim==2?speed:diag*hds_aim;
    dy+=hds_aim==2?18:8*hds_aim;
    if(hds_aim==2){p[14]=r[782];p[12]=r[780];}
   }
   if(p[13]+dy>=0&&p[13]+dy<240)p[13]+=dy;
+}
+// Sample the hole before the cartridge allocates an enemy. Existing
+// enemies still update and draw normally outside the native viewport.
+unsigned char hds_read(unsigned addr,unsigned char value){
+ const uint8_t *r=cyc_cpu_ram();
+ if(addr>=0x728&&addr<0x748){
+  if(hds_easy&&(r[0x49]&2)&&((r[addr+4]^r[0xff])&1)!=(r[addr+3]<r[0xfd]))return 255;
+  return value;
+ }
+ if(addr<0x3d8||addr>0x3f9||!hds_modern)return value;
+ const uint8_t*p=r+(addr&~15u);
+ int aim=wave_dir[(addr-0x3d8)/16];
+ if(!aim||*p!=2)return value;
+ int dx=(int8_t)p[9],wave=(int8_t)p[8];
+ if(aim==2)return (addr&1)?-wave:4;
+ int side=(wave*181+(wave<0?-128:128))/256;
+ return (addr&1)?dx-(dx<0?-1:1)*aim*side:aim*abs(dx)+side;
 }

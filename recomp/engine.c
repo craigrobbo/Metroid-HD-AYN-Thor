@@ -146,9 +146,9 @@ JNIEXPORT jint JNICALL API(openCore)(JNIEnv* env,jclass cls,jstring root,jstring
  snprintf(path,sizeof path,"%s/Game.nes",dir);
  snprintf(slotpath,sizeof slotpath,"%s/recomp-usa.state",dir);
  char texturepath[1024];
- snprintf(texturepath,sizeof texturepath,"%s/textures-v5.bin",dir);
+ snprintf(texturepath,sizeof texturepath,"%s/installed/textures-v5.bin",dir);
  hd_load(texturepath);
- snprintf(texturepath,sizeof texturepath,"%s/media11.bin",dir);media_open(texturepath);
+ snprintf(texturepath,sizeof texturepath,"%s/installed/media11.bin",dir);media_open(texturepath);
  (*env)->ReleaseStringUTFChars(env,root,dir);
  return boot(path)?48000:0;
 }
@@ -176,7 +176,7 @@ JNIEXPORT jboolean JNICALL API(restore)(JNIEnv* env,jclass cls,jbyteArray raw){
  return ok;
 }
 JNIEXPORT void JNICALL API(closeCore)(JNIEnv* env,jclass cls){
- media_reset();metroid_ws_disable();hd_release();
+ media_reset();if(media){munmap((void*)media,media_size);media=NULL;media_size=0;}metroid_ws_disable();hd_release();
 }
 static void present(const uint32_t *pixels,int w,int h){
  if(!pixels||!window||w<=0||h<=0)return;
