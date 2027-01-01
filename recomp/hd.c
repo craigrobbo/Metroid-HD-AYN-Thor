@@ -275,7 +275,7 @@ void hd_pose(int x,int y,int flip,int row,int pal,int behind,const uint8_t *opaq
 static void lift_fade(uint32_t *image,int n){
  if(g_ram[768]!=9||g_ram[800]<3||g_ram[800]>8)return;
  int phase=g_ram[800],sy=g_ram[252];
- int progress=g_ram[815]==1?sy:(240-sy)%240;
+ int progress=(g_ram[815]&0x80)?(240-sy)%240:sy;
  int d=phase<=4?(phase==4&&!progress?0:240-progress):phase==8?progress:0;
  if(d>=48)return;
  int k=d*d*(144-2*d)/432;
@@ -348,6 +348,7 @@ void hds_field_sprite(uint32_t *dst,int rows,int x,int y,int tile,int attr){
 // Nav.area so we never decode a different area's room with the active bank.
 static int field_zone(int x,int y){
  if(x<=12){
+  if(y==18&&(x==6||x==7))return 0; // Brinstar approach and Kraid lift
   if((y>=16&&!(x==6&&y<=17))||y>=18)return 2;
   if((y>=7&&y<=11&&x<=10)||(x<=3&&y<=6))return 4;
   return 0;
@@ -471,7 +472,9 @@ typedef struct {
 // Depth in complete blocks, measured outwards from either lift wall.
 static const uint8_t lift_depth[16]={1,2,2,3,3,4,6,9,12,15,15,15,15,15,15,15};
 static const uint8_t *descending_lift(int x,int y){
- if(y<0||field_zone(x,y)!=area)return NULL;
+ // A bare rail cell sits above the lower landing. It has the same
+ // bottom tiles as the entrance, but no door or platform to extend.
+ if(y<0||field_zone(x,y)!=area||!shaft_doors(x,y))return NULL;
  const uint8_t *s=met_render_room_terrain(x,y);
  return s&&s[896+14]==0xa4&&s[896+17]==0xa5&&s[896+15]==255&&s[896+16]==255?s:NULL;
 }

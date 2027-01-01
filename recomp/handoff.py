@@ -12,7 +12,7 @@ static int lift_source(int nt,int *cx,int *cy){
        (g_ram[MET_ScrollDir]&2) || s_cells.cell_x[nt]>=0 ||
        s_cells.cell_x[other]<0 || s_cells.cell_y[other]<0)return 0;
     *cx=s_cells.cell_x[other];
-    *cy=s_cells.cell_y[other]+(g_ram[MET_Elevator_data0F]==1?-1:1);
+    *cy=s_cells.cell_y[other]+((g_ram[MET_Elevator_data0F]&0x80)?1:-1);
     return 1;
 }
 '''+mark)

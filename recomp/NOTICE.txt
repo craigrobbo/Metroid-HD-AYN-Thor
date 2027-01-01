@@ -1,4 +1,4 @@
-Metroid HDS 0.2.5 for AYN Thor, Android ARM64
+Metroid HDS 0.2.6 for AYN Thor, Android ARM64
 Personal, noncommercial build. Keep the APK and all generated game code private.
 MetroidNESRecomp by mstan and contributors, https://github.com/mstan/MetroidNESRecomp
 nesrecomp by mstan and contributors, https://github.com/RetroPortingToolKit/nesrecomp
