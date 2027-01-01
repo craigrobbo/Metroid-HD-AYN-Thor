@@ -45,7 +45,7 @@
 +  if(topRate)overlay.setText(" GAME "+(paused?0:gameRate)+"   POST "+(paused?0:postRate)+" FPS   "+topHz()+" Hz ");
 + }
 + volatile int gameRate;
-+ boolean guidance;long hintTap=-999;int revealGoal,shownGoal;float hintX,hintY;
++ boolean guidance;int revealGoal,shownGoal;float hintX,hintY;
 + Bitmap[] previews;
 + // Separate from live exploration and the quick-save thumbnails.
 + Bitmap[] loadPreviews() throws IOException{
@@ -404,7 +404,7 @@
 + void launch(){
 +  if(!packReady()){pick(2);return;}
 +  launcher=null;capture=-1;underruns=0;run=home;
-+  dead=false;postRate=0;layout=null;guidance=easy;revealGoal=shownGoal=0;hintTap=-999;gameRate=0;triggers=0;starting=true;nav.clear();quit=paused=false;pad=stick=command=0;px=py=-1;seen.clear();kills.clear();Arrays.fill(mini,null);data=new int[139];message="";until=0;
++  dead=false;postRate=0;layout=null;guidance=easy;revealGoal=shownGoal=0;gameRate=0;triggers=0;starting=true;nav.clear();quit=paused=false;pad=stick=command=0;px=py=-1;seen.clear();kills.clear();Arrays.fill(mini,null);data=new int[139];message="";until=0;
    stage=new FrameLayout(this);stage.setBackgroundColor(Color.BLACK);setContentView(stage);
 -  wideOutput=false;SurfaceView v=gameView=new SurfaceView(this);v.getHolder().addCallback(new SurfaceHolder.Callback(){
 +  wideOutput=true;SurfaceView v=gameView=new SurfaceView(this);v.getHolder().addCallback(new SurfaceHolder.Callback(){
@@ -636,7 +636,7 @@
 +          |(Math.max(e.getAxisValue(18),e.getAxisValue(22))>.5f?Bindings.bit(bindings.find(105)):0);
    stick=(x<-.5?64:x>.5?128:0)|(y<-.5?16:y>.5?32:0);return true;
   }
-@@ -451,10 +641,60 @@
+@@ -451,10 +641,61 @@
    final Paint p=new Paint(3);
    final Typeface face=Typeface.create("sans-serif-condensed",1);
 -  int tab,select,mode;boolean remap;
@@ -674,6 +674,7 @@
 +   if(second==null)setVisibility(8);else chooseTab(beforePause);
 +  }
 +  void chooseTab(int next){
++   if(next!=0)revealGoal=0;
 +   fieldGeneration++;fieldReady=false;cheats=false;remap=false;confirm=0;tab=next;invalidate();
 +  }
 +  void captureField(){
@@ -701,13 +702,13 @@
 +  final String[] tabs={"MAP","SAMUS","SYSTEM","FIELD"};
    final String[] gears={"Bombs","High jump","Long beam","Screw attack","Morph ball","Varia suit","Wave beam","Ice beam"};
    Board(Context c){super(c);setBackgroundColor(ink);p.setTypeface(face);}
-@@ -501,189 +741,288 @@
+@@ -501,189 +742,296 @@
     if(!lettering(c,name,x,y,size,width))text(c,name,x,y+size*.34f,size+2,WHITE);
    }
 +  final int cyan=0xff48f4ff,mint=0xff5affa5,black=0xff020617,steel=0xff2367d8;
-+  final String alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789%+−/‹&";
++  final String alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789%+−/‹&?";
 +  // Each pair of hex digits is a vertical column, low bit at top.
-+  final String[] font={"7e0909097e","7f49494936","3e41414122","7f4141221c","7f49494941","7f09090901","3e41415172","7f0808087f","41417f4141","2040413f01","7f08142241","7f40404040","7f020c027f","7f0408107f","3e4141413e","7f09090906","3e4151215e","7f09192946","4649494931","01017f0101","3f4040403f","1f2040201f","7f2018207f","6314081463","0304780403","6151494543","3e5149453e","00427f4000","6249514946","2241494936","1814127f10","2745454539","3e49494932","0171090503","3649494936","264949493e","6324182463","08083e0808","0808080808","6010080403","0814224100","3649552250"};
++  final String[] font={"7e0909097e","7f49494936","3e41414122","7f4141221c","7f49494941","7f09090901","3e41415172","7f0808087f","41417f4141","2040413f01","7f08142241","7f40404040","7f020c027f","7f0408107f","3e4141413e","7f09090906","3e4151215e","7f09192946","4649494931","01017f0101","3f4040403f","1f2040201f","7f2018207f","6314081463","0304780403","6151494543","3e5149453e","00427f4000","6249514946","2241494936","1814127f10","2745454539","3e49494932","0171090503","3649494936","264949493e","6324182463","08083e0808","0808080808","6010080403","0814224100","3649552250","0201510906"};
 +  final Bitmap[] glyphs=new Bitmap[font.length];
 +  void label(Canvas c,String str,float x,float y,float h,float limit,int color){
 +   String s=str.toUpperCase(Locale.ROOT);
@@ -844,11 +845,20 @@
 -   stroke(c,x-r*.42f,y,x-r*.1f,y+r*.33f,r*.23f,WHITE);
 -   stroke(c,x-r*.1f,y+r*.33f,x+r*.48f,y-r*.35f,r*.23f,WHITE);
 +  float pinX(int i){return ox+Nav.x[i]*ax+(i==34&&marker(35)?-16:i==35&&marker(34)?16:0);}
-+  void hintPress(boolean button){
-+   long now=SystemClock.uptimeMillis();
-+   if(now-hintTap<360){guidance=true;revealGoal=shownGoal;hintTap=-999;}
-+   else{hintTap=now;revealGoal=0;if(button)guidance=!guidance;}
-+   select=0;invalidate();
++  void focusHint(){
++   follow=false;select=0;
++   xoff=(15.5f-Nav.x[shownGoal])*ax;
++   yoff=(15.5f-Nav.y[shownGoal])*ay;
++  }
++  void hintBar(Canvas c,int goal){
++   box(c,190,484,2,33,steel);
++   if(goal==0){label(c,"HINTS COMPLETE",378,501,16,350,mint);return;}
++   int dx=Nav.x[goal]-px,dy=Nav.y[goal]-py;
++   String route=(dy<0?"NORTH":dy>0?"SOUTH":"")+(dx*dy==0?"":" ")+(dx<0?"WEST":dx>0?"EAST":"");
++   boolean open=revealGoal==goal;
++   label(c,route.isEmpty()?"THIS ROOM":route,296,490,13,192,GOLD);
++   label(c,open?Nav.label[goal]:Nav.names[Nav.area(Nav.x[goal],Nav.y[goal])],296,511,15,192,open?WHITE:cyan);
++   key(c,open?"HIDE":"REVEAL",406,479,144,43,open);
    }
    void chart(Canvas c){
     if(!marker(select))select=0;
@@ -878,9 +888,11 @@
 +   if(guidance&&px>=0)for(int goal:new int[]{2,3,4,6,10,19,25,35,41,43,46,47}){
 +    if((goal==3&&(data[6]>>>24)>0)||nav.got.get(goal)||(goal==43&&nav.got.get(16)))continue;
 +    nextGoal=goal;float gx=pinX(goal),gy=oy+Nav.y[goal]*ay;
-+    gx=Math.max(30,Math.min(690,gx));gy=Math.max(gx<148?140:89,Math.min(372,gy));
-+    hintX=gx;hintY=gy;shownGoal=goal;dot(c,gx,gy,13,black);text(c,"?",gx,gy+7,20,GOLD);break;
++    hintX=Math.max(30,Math.min(684,gx));
++    hintY=Math.max(hintX<154?146:89,Math.min(select>0&&hintX<480?380:442,gy));break;
 +   }
++   if(nextGoal!=shownGoal)revealGoal=0;
++   shownGoal=nextGoal;
 +   for(int i=1;i<48;i++)if(marker(i)){
 +    float x=pinX(i),y=oy+Nav.y[i]*ay-Math.min(12,ay*.2f);
 +    int type=Nav.type[i];
@@ -928,27 +940,24 @@
 +     stroke(c,x+a*r,y+b*r,x+a*r,y+b*(r-7),2.5f,GOLD);
 +    }
 +   }else label(c,"WAITING FOR GAMEPLAY",400,263,16,480,ice);
++   if(nextGoal>0){
++    float hx=hintX,hy=hintY;
++    if(Math.hypot(hx-ox-playerX()*ax,hy-oy-playerY()*ay)<34)
++     hintY=hy=hy>265?hy-36:hy+36;
++    facet(c,Math.round(hx)-15,Math.round(hy)-15,30,30,7,navy,GOLD);
++    label(c,"?",hx,hy,18,18,GOLD);
++   }
 +   c.restore();edge(c,6,64,788,404,blue);
 +   key(c,"+",731,79,50,49,false);key(c,"−",731,138,50,49,false);
 +   facet(c,731,197,50,49,9,navy,follow?cyan:steel);
 +   edge(c,747,212,18,18,ice);dot(c,756,221,4,cyan);
 +   for(int a=-1;a<=1;a+=2){stroke(c,756,221+9*a,756,221+15*a,2,ice);stroke(c,756+9*a,221,756+15*a,221,2,ice);}
 +   key(c,mode==0?"PINS":"OFF",719,411,62,43,mode==0);
-+   key(c,"? HELP",19,78,112,44,guidance);
-+   if(guidance&&px>=0&&select==0){
-+    facet(c,24,393,662,64,10,navy,GOLD);
-+    if(nextGoal>0){
-+     int dx=Nav.x[nextGoal]-px,dy=Nav.y[nextGoal]-py;
-+     String route=(dy<0?"NORTH":dy>0?"SOUTH":"")+(dx*dy==0?"":" ")+(dx<0?"WEST":dx>0?"EAST":"");
-+     String heading=route.isEmpty()?"SEARCH THIS ROOM":route+"   /   "+Nav.names[Nav.area(Nav.x[nextGoal],Nav.y[nextGoal])];
-+     label(c,heading,355,411,16,624,GOLD);
-+     label(c,revealGoal==nextGoal?Nav.label[nextGoal]:"Double-tap ? to reveal the target",355,438,16,632,WHITE);
-+    }else label(c,"All marked objectives complete",355,426,17,630,WHITE);
-+   }
++   key(c,"HINTS",19,78,112,44,guidance);
 +   if(select>0){facet(c,24,405,433,48,10,navy,GOLD);label(c,Nav.label[select]+(Nav.boss(select)?" / DEFEATED":" / COLLECTED"),240,429,14,408,WHITE);}
 +   meter(c);
-+   if(nextGoal!=0)label(c,"?  "+Nav.names[Nav.area(Nav.x[nextGoal],Nav.y[nextGoal])],370,501,16,292,GOLD);
-+   label(c,follow?"FOLLOW ON":"FOLLOW OFF",668,501,16,206,follow?cyan:GOLD);
++   if(guidance&&px>=0)hintBar(c,nextGoal);
++   label(c,follow?"FOLLOW ON":"FOLLOW OFF",672,501,16,200,follow?cyan:GOLD);
 +  }
 +  void meter(Canvas c){
 +   facet(c,6,475,788,51,10,navy,line);label(c,"ITEMS",65,501,16,92,WHITE);
@@ -1143,7 +1152,7 @@
 +    if(i!=10){box(c,674,y+3,90,29,ink);text(c,capture==i?"…":bindings.label(i),719,y+24,17,hit?GOLD:ice);}
     }
    }
-@@ -700,45 +1039,112 @@
+@@ -700,45 +1048,112 @@
     p.setColor(WHITE);p.setFilterBitmap(k<1);c.drawBitmap(bitmap,null,new RectF(x-dx,y-dy,x+dx,y+dy),p);p.setFilterBitmap(true);
    }
 -  void suit(Canvas c,int s){
@@ -1264,7 +1273,7 @@
 +    setting(c,1,"LOWER FPS",showRate?"ON":"OFF",showRate);
 +    setting(c,2,"CHEATS","OPEN ›",false);
 +    setting(c,3,"AUDIO UNDERRUNS",""+underruns,false);
-+    setting(c,4,"VERSION 0.2.4",topHz()+" / "+panelHz()+" Hz",false);
++    setting(c,4,"VERSION 0.2.5",topHz()+" / "+panelHz()+" Hz",false);
     }
 -   text(c,px<0?"STANDBY":upgraded?"VARIA SUIT":"POWER SUIT",400,495,17,px<0?MUTED:upgraded?GOLD:TEAL);
 -   int gear=nav.abilities<<8;
@@ -1295,7 +1304,7 @@
 -   return y+48;
    }
    void pickPin(float x,float y){
-@@ -746,46 +1152,285 @@
+@@ -746,46 +1161,288 @@
     for(int i=1;i<48;i++){
      if(!marker(i))continue;
 -    float dx=pinX(i)-x,dy=oy+Nav.y[i]*ay-y;
@@ -1445,9 +1454,12 @@
 +    else if(y>=538&&x>=10&&x<790){
 +     chooseTab(tabAt((int)(x-10)/(second==null?260:195)));capture=-1;
 +    }else if(tab==0){
-+     if(x>=19&&x<=131&&y>=78&&y<=122)hintPress(true);
-+     else if(guidance&&shownGoal>0&&(Math.hypot(x-hintX,y-hintY)<26||(y>=393&&y<=457&&x>=24&&x<=686)))hintPress(false);
-+     else if(y>=475&&x>540)tracking(!follow);
++     if(x>=19&&x<=131&&y>=78&&y<=122){guidance=!guidance;select=revealGoal=0;}
++     else if(guidance&&shownGoal>0&&Math.hypot(x-hintX,y-hintY)<24)focusHint();
++     else if(y>=475&&y<=526&&guidance&&shownGoal>0&&x>=406&&x<=550){
++      revealGoal=revealGoal==shownGoal?0:shownGoal;select=0;
++     }
++     else if(y>=475&&y<=526&&x>=560)tracking(!follow);
 +     else if(x>=718&&y>=73&&y<=251){
 +      if(y<134)zoomAt(zoom*1.4f,400,265);
 +      else if(y<192)zoomAt(zoom/1.4f,400,265);
@@ -1601,22 +1613,22 @@
 +   if(page==2&&index==1)return "Change your title background and suit portraits.";
 +   if(page==2&&index==3)return "Return to mission selection.";
 +   if(page==2)return "Toggle heat shimmer above lava and beam-lit mist across blue Brinstar. Requires HD textures.";
-+   return new String[]{"Start with 30 energy. Explore to reveal each room. Tap Help on the map if you want a hint.",
-+   "Start with 99 energy and the full terrain map. Tap Help to hide or show your next objective. Enemies stay visible in widescreen with reduced ambush range.",
++   return new String[]{"Start with 30 energy. Explore to reveal each room. Tap Hints for directions and Reveal for the target name.",
++   "Start with 99 energy and the full terrain map. Tap ? to centre the map. Reveal shows the target name. Enemies stay visible in widescreen with reduced ambush range.",
 +   "Crouch with Down, repeat to morph. L2 aims low, R2 high, both aim up. Down in air aims below.",
 +   "Choose an original USA .nes or ZIP from storage.","Choose your Metroid HD 2.0 ZIP.","Customise controls, artwork and atmospheric effects."}[index];
 +  }
 +  void play(int i){easy=i==1;if(rom)launch();else pick(6);}
    final String[] images={"Title background","Standard portrait","Varia portrait","Restore defaults","Back"};
    final String[] hints={"Choose a title image. A landscape crop works best.","Use one standing pose with a transparent background.","Shown when the Varia suit is active.","Remove custom pictures and use available HD pack artwork.","Return to System"};
-@@ -800,5 +1445,5 @@
+@@ -800,5 +1457,5 @@
     if(page==0){change(1);return;}
     if(page==4){controlAction(i);return;}
 -   index=i;
 +   index=i;note="";if(i>=2)last=-1;
     if(page==3){
      if(i<3)pick(i+3);
-@@ -808,13 +1453,16 @@
+@@ -808,13 +1465,16 @@
      }else back();
     }else if(page==2){
 -    if(i==0)change(4);else if(i==1)change(3);else if(i==2)launch(true);else back();
@@ -1642,7 +1654,7 @@
 +   }else if(i==3)pick(1);else if(i==4)pick(2);else change(2);
     invalidate();
    }
-@@ -822,8 +1470,9 @@
+@@ -822,8 +1482,9 @@
     if(code!=96&&code!=97&&code!=66&&code!=23&&code!=108&&(code<19||code>22))return false;
     if(!first||busy)return true;
 -   if(code==97){if(page>0)back();}
@@ -1654,14 +1666,14 @@
 +    if(page==4)row=(row+d+11)%11;
      else if(page>0){int n=list().length;index=(index+d+n)%n;note="";confirm=0;}
     }else choose(page==4?row:index);
-@@ -890,5 +1539,5 @@
+@@ -890,5 +1551,5 @@
     scale=Math.min(getWidth()/1280f,getHeight()/720f);left=(getWidth()-1280*scale)/2;top=(getHeight()-720*scale)/2;
     c.translate(left,top);c.scale(scale,scale);sky(c);
 -   if(page==0){
 +   if(second!=null||page==0){
      boolean hd=art[0]==null&&graphics.planet!=null&&graphics.logo!=null;
      if(hd){
-@@ -901,7 +1550,12 @@
+@@ -901,7 +1562,12 @@
      int py=hd?446:583;
      box(c,426,py-31,428,62,0xd204091c);edge(c,426,py-31,428,62,ice);
 +    if(second!=null){
@@ -1672,10 +1684,10 @@
      if(!lettering(c,"PRESS START",640,py,26,380))text(c,"P R E S S    S T A R T",640,py+11,30,WHITE);
      box(c,0,660,1280,60,hd?0x65020310:0xe5020310);
 -    text(c,note.isEmpty()?"M E T R O I D   H D S       /       0.11       •       A Y N   T H O R":note,640,698,18,ice);
-+    text(c,note.isEmpty()?"M E T R O I D   H D S       /       0.2.4       •       A Y N   T H O R":note,640,698,18,ice);
++    text(c,note.isEmpty()?"M E T R O I D   H D S       /       0.2.5       •       A Y N   T H O R":note,640,698,18,ice);
      return;
     }
-@@ -917,6 +1571,6 @@
+@@ -917,6 +1583,6 @@
     if(page==3&&index<3&&picture(index)!=null)image(c,picture(index),330,487,414,186);
     else{
 -    text(c,rom?"CARTRIDGE   /   READY":"CARTRIDGE   /   EMPTY",330,431,21,rom?ice:MUTED);
@@ -1684,14 +1696,14 @@
 +    text(c,"16:9   /   ARM64 RECOMP",330,479,21,ice);
     }
     String[] items=list();
-@@ -931,5 +1585,5 @@
+@@ -931,5 +1597,5 @@
     }
     box(c,48,610,1184,1,line);
 -   String msg=note.isEmpty()?page==3?hints[index]:"D-pad   Navigate           A   Select           B   Back":note;
 +   String msg=note.isEmpty()?page==1?"START   Launch mode       A   Select       B   Back":page==3?hints[index]:"D-pad   Navigate           A   Select           B   Back":note;
     p.setTextSize(20);int n=p.breakText(msg,true,1160,null);
     tag(c,msg.substring(0,n),60,650,20,note.isEmpty()?ice:GOLD);
-@@ -939,4 +1593,5 @@
+@@ -939,4 +1605,5 @@
     if(busy||scale<=0||e.getActionMasked()!=MotionEvent.ACTION_UP)return true;
     float x=(e.getX()-left)/scale,y=(e.getY()-top)/scale;
 +   if(board instanceof Dock){if(x>=426&&x<=854&&Math.abs(y-(art[0]==null&&graphics.planet!=null&&graphics.logo!=null?446:583))<49)((Dock)board).start();return true;}
